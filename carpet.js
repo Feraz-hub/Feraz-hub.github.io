@@ -37,11 +37,13 @@ function rideCarpet(t,s) {
   sceneSpace();
   const w=s.width,h=s.height,dir=s.dir;
   const start=s.left+w/2, floor=s.top+h;
-  const span=Math.min(202,innerWidth*.48);
+  // Size the weave to the rider. Reserve space for the loose gold fringe.
+  const span=Math.round(Math.min(w*2.5,innerWidth*.32));
+  const hem=span/2+14;
   if(!s.rug) {
     s.rug=makeTextile();
-    s.launch=clamp(start+dir*65,span*.55,innerWidth-span*.55);
-    s.dest=dir===1?innerWidth-span*.56:span*.56;
+    s.launch=clamp(start+dir*w*1.15,hem,innerWidth-hem);
+    s.dest=dir===1?innerWidth-hem:hem;
     if(Math.abs(s.dest-s.launch)<innerWidth*.22)s.dest=innerWidth-s.dest;
     const edges=ledgesInView().filter(e=>e.left<=s.dest-w/2 && e.right>=s.dest+w/2 &&
       e.top>innerHeight*.5 && e.top<innerHeight-35 && !e.node.matches(":focus,.orb,.pip-missing"));
@@ -89,10 +91,11 @@ function rideCarpet(t,s) {
   if(t<12.05) {
     const scarfX=start+dir*13+(s.launch-start-dir*13)*toss+(cx-s.launch);
     const scarfY=floor-25+25*toss-4*toss*(1-toss)*52+(baseline-floor)-close*24;
-    const width=51+carry*(span-51), depth=7+carry*27;
+    const width=51+carry*(span-51), depth=7+carry*(span*.18-7);
+    const size=span/202;
     const phase=t*4.6;
     const edge=u=>Math.abs(u)**2;
-    const curl=u=>edge(u)*((-7+Math.sin(phase+u*4)*5)*carry+(u>0?-8:0)*lift)+
+    const curl=u=>size*edge(u)*((-7+Math.sin(phase+u*4)*5)*carry+(u>0?-8:0)*lift)+
       Math.sin(phase+u*4)*2*(1-carry)+bank*u*width*.5;
     art.save();
     art.translate(scarfX,scarfY+3);
@@ -102,25 +105,26 @@ function rideCarpet(t,s) {
     if(lift>.01) {
       art.globalAlpha=.26*lift;
       for(let j=0;j<5;j++) {
-        art.fillStyle="#ffc966";art.beginPath();art.ellipse(0,8,width*.46+j*3,8+j*3,0,0,Math.PI*2);art.fill();
+        art.fillStyle="#ffc966";art.beginPath();art.ellipse(0,6,width*.43+j*2,5+j*2,0,0,Math.PI*2);art.fill();
       }
       art.globalAlpha=1;
     }
-    for(let i=0;i<105;i++) {
-      const u=i/52-1;
-      const drawX=Math.floor(u*width*.5);
+    const columns=Math.min(s.rug.width,Math.round(width));
+    for(let i=0;i<columns;i++) {
+      const u=i/(columns-1)*2-1;
+      const drawX=Math.round((i/columns-.5)*width);
       const row=curl(u)-depth*.48;
-      const thick=Math.ceil(width/104)+1;
-      pixel("#251631",drawX,row+depth-1,thick,5);
-      pixel(scarfDye[0],drawX,row+depth-1,thick,3);
-      art.drawImage(s.rug,i,0,1,31,drawX,Math.floor(row),thick,Math.ceil(depth));
+      const thick=Math.round(((i+1)/columns-.5)*width)-drawX;
+      pixel("#251631",drawX,row+depth-1,thick,3);
+      pixel(scarfDye[0],drawX,row+depth-1,thick,2);
+      art.drawImage(s.rug,Math.round((u+1)*52),0,1,31,drawX,Math.floor(row),thick,Math.ceil(depth));
     }
     for(const side of [-1,1]) {
       const edgeX=side*width/2;
-      for(let k=0;k<6;k++) {
-        const knot=curl(side)+depth*(k/6-.4);
-        const tail=edgeX+side*(5+carry*5)-lift*5;
-        const sway=knot+Math.sin(phase+k*.74)*2+carry*(6+2*side);
+      for(let k=0;k<4;k++) {
+        const knot=curl(side)+depth*(k/4-.37);
+        const tail=edgeX+side*(4+carry*3)-lift*3;
+        const sway=knot+Math.sin(phase+k*.74)*1.4+carry*(4+side);
         lineBetween(edgeX,knot,tail,sway,"#572937",3.5);
         lineBetween(edgeX,knot,tail,sway,"#ffdb73",2);
         pixel(k%2?"#ffe596":scarfDye[1],tail-2,sway-1,4,4);
@@ -130,7 +134,7 @@ function rideCarpet(t,s) {
     if(t>2 && t<3.5)for(const side of [-1,1])sparksAt(scarfX+side*width*.45,scarfY,31,(t-2)/1.52,["#fff6bc","#ffb859",scarfDye[1]]);
     if(lift>.01)for(let i=0;i<16;i++) {
       const age=(i/16+t*.68)%1;
-      const px=cx-dir*(width*.45+age*95),py=baseline+Math.sin(i*7+age*5)*14+age*26;
+      const px=cx-dir*(width*.46+age*61),py=baseline+Math.sin(i*7+age*5)*14+age*26;
       pixel(i%3?"#ffdd7e":"#baffef",px,py,4*(1-age),4*(1-age));
     }
   } else {
