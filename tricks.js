@@ -357,3 +357,30 @@ sun.addEventListener("click",eclipse);
 for (const type of ["pointerdown","keydown","scroll","resize","visibilitychange"]) {
   window.addEventListener(type,restoreLight,{capture:true,passive:true});
 }
+
+function signalGlitch() {
+  if (document.hidden || reduced.matches || gallery.open || drag || fallen || eclipseController ||
+      player.classList.contains("outdoors") || document.activeElement.matches("input,textarea,select") ||
+      getSelection().toString()) return;
+  const targets = visible("main h1,main h2,main h3,.eyebrow,.repo-info a,.intro-line,.skill-row h3");
+  if (!targets.length) return;
+  const target = targets[Math.floor(Math.random()*targets.length)];
+  const split = "drop-shadow(-3px 0 #00e5fa) drop-shadow(3px 0 #ff2868)";
+  const frames = [
+    {filter:"none",translate:"0 0"},
+    {filter:split,translate:"-3px 0"},
+    {filter:split,translate:"4px 1px",clipPath:"inset(0 0 18% 0)"},
+    {filter:"none",translate:"0 0"},
+    {filter:split,translate:"-2px 0",clipPath:"inset(12% 0 0 0)"},
+    {filter:"none",translate:"0 0"}
+  ];
+  target.animate(frames,{duration:370,easing:"steps(6,end)"});
+  sprite.canvas.animate(frames,{duration:320,delay:80,easing:"steps(6,end)"});
+}
+function scheduleGlitch() {
+  setTimeout(() => {
+    signalGlitch();
+    scheduleGlitch();
+  },14000+Math.random()*23000);
+}
+scheduleGlitch();

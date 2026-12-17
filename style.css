@@ -200,3 +200,27 @@
 }
 .eclipse-veil {position:fixed;inset:0;z-index:10;background:#030310;pointer-events:none}
 .eclipse-cloth {position:fixed;z-index:11;pointer-events:none;border-radius:9px 16px 8px 12px;background:linear-gradient(#ff6f3d 0 12%,#e74731 12% 67%,#bc263b 67% 85%,#fc6234 85%);transform-origin:left center}
+
+#player.outdoors #hint {bottom:calc(100% + 48px)}
+#player.outdoors #hint.below {bottom:auto}
+.gear {position:absolute;display:block;pointer-events:none;left:50%;top:-32px;translate:-50% 0;white-space:nowrap;color:white;font:26px/1 monospace;text-shadow:1px 2px #221736}
+.gear.umbrella {width:88px;height:66px;top:-35px;transform-origin:68% 95%;animation:unfurl .48s ease-out}
+.umbrella:before,.umbrella:after,.shades:before,.shades:after {content:"";position:absolute;display:block}
+.umbrella:before {inset:0 0 auto;height:35px;background:linear-gradient(105deg,#c72c48 27%,#ffba45 27% 44%,#ff5340 44% 68%,#ffca51 68% 83%,#ca2443 83%);clip-path:polygon(0 100%,0 66%,9% 66%,9% 42%,20% 42%,20% 22%,35% 22%,35% 10%,47% 10%,47% 0,53% 0,53% 10%,70% 10%,70% 22%,85% 22%,85% 42%,93% 42%,93% 64%,100% 64%,100% 100%,78% 82%,55% 100%,30% 82%)}
+.umbrella:after {right:25%;top:29px;width:4px;height:32px;background:#fde1a5;box-shadow:2px 0 #57213d}
+.gear.shades {top:14px;left:67%;width:22px;height:3px;background:#111432;animation:drop-shades .65s ease-out}
+.shades:before,.shades:after {width:9px;height:7px;background:linear-gradient(130deg,#0f1227 40%,#8bcaff 40% 50%,#0f1227 50%);border-radius:0 0 3px 3px}
+.shades:after {right:0}
+.gear.puff,.gear.surf,.gear.mist {background:#eff6ff;width:60px;height:15px;border-radius:20px;box-shadow:9px -9px #e8f0ff,-7px -4px #f0f8ff,0 4px #96add9}
+.gear.surf {top:46px}
+.gear.mist {top:32px;width:106px;filter:blur(6px);opacity:.85}
+.gear.flakes {animation:catch-flake 2.4s ease-in-out forwards}
+.gear.stars {animation:twinkling 1s ease-in-out infinite alternate;color:#fff3a8}
+.gear.bolt {color:#fff294;font-size:48px;top:-52px;animation:drop-shades .45s ease-out}
+.gear.stream {animation:wind-lines .6s linear infinite}
+@keyframes wind-lines {from{transform:translate(60px,36px)}to{transform:translate(-54px,36px);opacity:0}}
+@keyframes twinkling {to{transform:scale(1.35) rotate(12deg);opacity:.45}}
+@keyframes catch-flake {from{transform:translate(-20px,-40px)}to{transform:translate(6px,38px) scale(.48)}}
+@keyframes unfurl {from{transform:scale(.08) rotate(50deg)}75%{transform:scale(1.12) rotate(-7deg)}}
+@keyframes drop-shades {from{transform:translateY(-30px) rotate(-20deg)}}
+@media(prefers-reduced-motion:reduce){#player .gear {animation:none}}
