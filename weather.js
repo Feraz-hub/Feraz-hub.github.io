@@ -118,6 +118,7 @@ function endWeatherShow() {
   if (!performanceEffect) return;
   performanceEffect.cancel();
   performanceEffect = null;
+  breeze = 0;
   player.querySelector(".gear")?.remove();
   player.classList.remove("outdoors");
   hint.hidden = true;
@@ -134,7 +135,7 @@ function playWeather() {
   const reading = pendingWeather;
   const rect = conditions.getBoundingClientRect();
   if (!reading || rect.top < 0 || rect.bottom > innerHeight || document.hidden || gallery.open) return;
-  if (drag || pose === "hang" || eclipseController) {
+  if (pose === "hang" || eclipseController) {
     weatherDelay = setTimeout(playWeather,500);
     return;
   }
@@ -147,6 +148,7 @@ function playWeather() {
   clearTimeout(scrollTimer);
   let kind = sky(reading.weather_code);
   const wind = reading.wind_speed_10m;
+  breeze = Math.min(wind*22,1000);
   if (wind >= 30 && ["Clear","Partly cloudy","Cloudy"].includes(kind)) kind = "Wind";
   if (kind === "Clear" && !reading.is_day) kind = "Night";
   const [line,gear,steps] = reactions[kind];

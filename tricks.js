@@ -28,9 +28,14 @@ function wake() {
     if (pose === "cast" && !document.body.classList.contains("eclipse")) place(x,y,true);
   }
 }
-for (const type of ["pointermove","pointerdown","keydown","scroll","resize","wheel","visibilitychange"]) {
+for (const type of ["pointerdown","keydown","scroll","resize","wheel","visibilitychange"]) {
   window.addEventListener(type,wake,{capture:true,passive:true});
 }
+// Cursor movement restores the text, but incidental movement never interrupts a stunt.
+window.addEventListener("pointermove", () => {
+  if (fallen) wake();
+  else idleSince = performance.now();
+},{passive:true});
 function animateProp(node,frames,duration,delay=0) {
   const effect = node.animate(frames,{duration,delay,easing:"ease-in-out",fill:"forwards"});
   effects.add(effect);
@@ -87,7 +92,7 @@ function tumble() {
   speak("Uh… gravity slipped.");
 }
 function staircase() {
-  player.classList.add("small");
+  setSmall(true);
   const direction = x < innerWidth/2 ? 1 : -1;
   const start = clamp(x,8,innerWidth-55);
   const base = clamp(y,165,innerHeight-68);
@@ -107,7 +112,7 @@ function staircase() {
 function carry(button) {
   const box = button.getBoundingClientRect();
   const dx = box.left > innerWidth/2 ? -58 : 58;
-  player.classList.add("small");
+  setSmall(true);
   const start = clamp(box.left+box.width/2-23,4,innerWidth-54);
   const duration = place(start,box.top-46,false,"idle",true);
   trickTimer = setTimeout(() => {
@@ -166,7 +171,7 @@ function cast(name) {
 }
 function performTrick() {
   if (pose === "hang" || performance.now()-idleSince < 3500 || document.getSelection().toString()) return false;
-  if (fallen) return true;
+  if (fallen) return false;
   if (visible(".orb").length && performance.now() > eclipseReady) {
     eclipse();
     return true;
@@ -208,11 +213,11 @@ function performTrick() {
 }
 
 function gust() {
+  setSmall(true);
   const sign = x > innerWidth/2 ? -1 : 1;
   const end = sign > 0 ? innerWidth - 66 : 14;
   const distance = end-x;
   const ground = clamp(y,90,innerHeight-60);
-  player.classList.add("small");
   place(x,ground,true);
   scarfLoose = true;
   draw();
@@ -263,28 +268,28 @@ function releaseGrip() {
   dock();
   schedule();
 }
-player.addEventListener("pointerdown",releaseGrip,true);
+
 window.addEventListener("scroll", () => {
   const now = performance.now();
   const delta = Math.abs(scrollY-previousY);
   const speed = delta/Math.max(8,now-previousTime);
   previousTime = now;
   previousY = scrollY;
-  if (reduced.matches || drag || gallery.open || now<cooldown || delta<35 || speed<2.6) return;
+  if (reduced.matches || gallery.open || now<cooldown || delta<35 || speed<2.6) return;
   if (document.activeElement.matches("input,textarea,select")) return;
   cooldown = now+4300;
   clearTimeout(arrival);
   clearTimeout(scrollTimer);
   clearTimeout(timer);
   home = false;
-  player.classList.add("small");
+  setSmall(true);
   grip = scrollCount%3;
   place(innerWidth*(grip === 1 ? .23 : .72),0,true);
   pose = "hang";
-  frame = 0;
+
   draw();
   speak(scrollLines[scrollCount++%scrollLines.length]);
-  const pivot = ["50% 0","16% 0","90% 0"][grip];
+  const pivot = ["50% 17%","34% 17%","68% 17%"][grip];
   const angles = [[0,12,-9,6,0],[0,40,-15,12,0],[0,-38,22,-8,0]][grip];
   swing = sprite.canvas.animate(angles.map(angle => ({
     transformOrigin:pivot,transform:"rotate("+angle+"deg)"
@@ -318,7 +323,7 @@ async function eclipse() {
   const {signal} = eclipseController;
   document.body.classList.add("eclipse");
   const box = sun.getBoundingClientRect();
-  player.classList.add("small");
+  setSmall(true);
   const duration = place(box.left-46,box.top+box.height/2-24,false,"idle",true);
   speak(weather.classList.contains("night") ? "Moon blanket?" : "Too bright? I’ve got this.");
   const pause = ms => new Promise(resolve => setTimeout(resolve,ms));
@@ -359,7 +364,7 @@ for (const type of ["pointerdown","keydown","scroll","resize","visibilitychange"
 }
 
 function signalGlitch() {
-  if (document.hidden || reduced.matches || gallery.open || drag || fallen || eclipseController ||
+  if (document.hidden || reduced.matches || gallery.open || fallen || eclipseController ||
       player.classList.contains("outdoors") || document.activeElement.matches("input,textarea,select") ||
       getSelection().toString()) return;
   const targets = visible("main h1,main h2,main h3,.eyebrow,.repo-info a,.intro-line,.skill-row h3");
