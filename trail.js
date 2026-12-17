@@ -31,6 +31,14 @@ const body = createPipBody(sprite);
 let pose = "idle";
 let expression = "calm";
 let scarfLoose = false;
+let scarfDye = ["#c62c42","#ff7334"];
+let story = null;
+let touring = false;
+let layoutWidth = innerWidth;
+let stuntUntil = 0;
+function performing() {
+  return story || performance.now() < stuntUntil;
+}
 let grip = 0;
 let x = 0, y = 0;
 let vx = 0, vy = 0;
@@ -39,18 +47,18 @@ let breeze = 0;
 let timer, arrival, silence, scrollTimer;
 let route = null;
 let line = 0;
-let nextTrick = performance.now() + 6800;
+let nextTrick = performance.now() + 4100;
 const clamp = (n, min, max) => Math.max(min, Math.min(n, max));
 document.body.append(player);
 
 function state() {
-  return {vx,vy,pose,expression,scarfLoose,grip,breeze,still:reduced.matches,
+  return {vx,vy,pose,expression,scarfLoose,scarfDye,grip,breeze,still:reduced.matches,
     direction: sprite.canvas.style.scale.startsWith("-") ? -1 : 1};
 }
 let lastPose;
 function draw() {
   if (lastPose !== pose) {
-    player.style.setProperty("--contact", ["jump","sit","hang"].includes(pose) ? "0" : "1");
+    player.style.setProperty("--contact", ["jump","sit","hang","glide","surf"].includes(pose) ? "0" : "1");
     lastPose = pose;
   }
   body.paint(state());
@@ -78,10 +86,11 @@ function locate() {
 
 // Separate the ground approach from a ballistic flight. Exact arrival times also
 // let the stairs, weather and scarf scenes coordinate with the same movement.
-function place(left, top, instant=false, finish="idle", leap=false) {
+function place(left, top, instant=false, finish="idle", leap=false, requested=null) {
   const width = player.offsetWidth;
   const endX = clamp(left,4,innerWidth-width-4);
   const endY = clamp(top,0,innerHeight-player.offsetHeight-5);
+  const surface = chooseLanding(endX,endY,requested);
   const dx = endX-x, dy = endY-y;
   if (Math.abs(dx)>1) sprite.canvas.style.scale = dx<0 ? "-1 1" : "1 1";
   if (instant || reduced.matches || (Math.hypot(dx,dy)<2 && !leap)) {
@@ -89,24 +98,28 @@ function place(left, top, instant=false, finish="idle", leap=false) {
     x=endX;
     y=endY;
     vx=vy=0;
+    useFooting(surface);
     pose=finish;
     locate();
     draw();
     return 0;
   }
   const run = Math.abs(dx)>160;
-  const airborne = leap || Math.abs(dy)>5;
+  const shared = Math.abs(dy)<1 && x>=surface.left && x+width<=surface.right;
+  const airborne = leap || !shared;
+  if (airborne) useFooting(null);
+  else useFooting(surface);
   const speed = (run ? 248 : 133)*clamp(width/60,.9,1.5);
   const gravity = 1790;
   const rise = Math.min(Math.max(0,Math.min(y,endY)-4),clamp(width*.85,26,95));
   const up = Math.sqrt(2*(rise+Math.max(0,-dy))/gravity);
   const down = Math.sqrt(2*(rise+Math.max(0,dy))/gravity);
   const flight = airborne ? up+down : 0;
-  const duration = Math.max(flight,clamp(Math.abs(dx)/speed,.32,3.5));
+  const duration = Math.max(flight,clamp(Math.abs(dx)/speed,.32,airborne ? 1.35 : 3.5));
   // Take off immediately when leaving a high perch instead of running across open air.
-  const airTime = dy>10 ? duration : flight;
+  const airTime = airborne ? duration : 0;
   const gravityScale = airTime ? flight/airTime : 1;
-  route = {start:performance.now(),startX:x,startY:y,dx,dy,run,finish,
+  route = {surface,start:performance.now(),startX:x,startY:y,dx,dy,run,finish,
     duration,gravity: gravity*gravityScale**2,up: up/Math.max(gravityScale,.001),flight:airTime,scale:22/width};
   return Math.ceil(duration*1000);
 }
@@ -129,7 +142,11 @@ function advance(now) {
     pose = r.run ? "run" : "walk";
   }
   if (t>=1) {
-    if (airborne) body.land(vy);
+    if (airborne) {
+      body.land(vy);
+      settleSurface(r.surface,Math.abs(vy));
+    }
+    useFooting(r.surface);
     pose=r.finish;
     x=r.startX+r.dx;
     y=r.startY+r.dy;
@@ -145,7 +162,8 @@ function tick(now) {
   const delta = now-lastTick;
   if (delta < 1000/45) return;
   lastTick = now;
-  if (pose==="hang") rideRail(now);
+  if (story) animateStory(now);
+  else if (pose==="hang") rideRail(now);
   else advance(now);
   const dt = Math.min(.067,delta/1000);
   const steps = Math.ceil(dt*60);
@@ -193,19 +211,16 @@ function visit(node, message) {
   const seat = node.matches("button:not(.image-button):not(.demo-preview),.button,.hero-links a");
   const landing = node.closest(".creative-project,.repo-row,.zentor-project,.lab-card");
   const target = seat || node.matches("input") ? node : landing || node;
-  const rect = target.getBoundingClientRect();
-  const perch = rect.top >= 55;
-  const left = rect.left + Math.min(rect.width/2, 78) - 23;
-  const top = gallery.open ? Math.max(0,gallery.getBoundingClientRect().top-player.offsetHeight) :
-    perch ? rect.top - (seat ? 41 : 48) : Math.min(innerHeight-54,rect.bottom+5);
-  const duration = place(left,top,false,seat && perch ? "sit" : "idle",perch);
+  const surface = ledgesInView().find(edge => edge.node===(gallery.open ? gallery : target));
+  const duration = surface ? goToLedge(surface,seat ? "sit" : "idle") :
+    place(box.left+Math.min(76,box.width/2)-23,box.top>=54 ? box.top-48 : box.bottom+5,false,"idle",true);
   hint.hidden = true;
   if (message) arrival = setTimeout(() => speak(message),duration);
 }
 let lastPerch;
 let patrols = 0;
 function busy() {
-  return document.hidden || reduced.matches || pose==="hang" ||
+  return document.hidden || reduced.matches || touring || story || pose==="hang" ||
     player.classList.contains("outdoors") || document.body.classList.contains("eclipse");
 }
 function schedule(delay=290) {
@@ -217,20 +232,28 @@ function schedule(delay=290) {
 function explore() {
   if (busy()) return;
   if (route) return schedule();
+  if (y+player.offsetHeight<0 || y>innerHeight) {
+    if (performance.now()<lastInput+300) return schedule(330);
+    dock();
+  }
   if (gallery.open) {
-    const box = gallery.getBoundingClientRect();
-    const left = box.left+12;
-    const right = box.right-player.offsetWidth-12;
-    const end = x<(left+right)/2 ? right : left;
-    place(end,Math.max(0,box.top-player.offsetHeight),false,"idle",false);
+    const edge = ledgesInView()[0];
+    if (edge) goToLedge(edge);
+    else place(x<innerWidth/2 ? innerWidth-75 : 20,5);
     schedule(180);
     return;
   }
   const now = performance.now();
+  if (y<innerHeight*.24 && now>cooldown && !performing() && !fallen &&
+      performance.now()-lastInput>900 && Math.random()<.31) {
+    startRide(now,true);
+    return;
+  }
   const reading = document.activeElement.matches("input,textarea,select,iframe");
   if (!reading && now>=nextTrick) {
-    nextTrick = now + 5900 + Math.random()*2700;
+    nextTrick = now + 4900 + Math.random()*4100;
     if (performTrick()) {
+      if (!story && !fallen) stuntUntil = performance.now()+2600;
       schedule(2760);
       return;
     }
@@ -239,34 +262,26 @@ function explore() {
   patrols++;
   const hero = trail.getBoundingClientRect();
   const onTrail = hero.top>=-10 && hero.bottom<=innerHeight+30;
-  if (onTrail && (patrols%4!==0 || reading)) {
-    setSmall(false);
-    home = true;
+  home = onTrail;
+  setSmall(!onTrail || patrols%3===0);
+  const width = player.offsetWidth;
+  const edges = ledgesInView();
+  const choices = edges.filter(edge => edge.node!==lastPerch && !edge.node.matches(":focus"));
+  if (onTrail && !player.classList.contains("small")) {
     const ground = hero.bottom - (innerWidth<=800 ? 37 : hero.height*.09);
-    const width = player.offsetWidth;
-    const left = innerWidth>800 ? innerWidth*.42 : 8;
-    const right = innerWidth-width-8;
-    const distance = (right-left)*(.24+Math.random()*.63);
-    const direction = x>(left+right)/2 ? -1 : 1;
-    place(clamp(x+direction*distance,left,right),ground-player.offsetHeight,false,"idle",Math.random()<.32);
-  } else {
-    const ledges = reading ? [] : [...document.querySelectorAll(
-      "main .button,.weather,#forecast button,.creative-project,.repo-row,.filter,.hero-links a,.weather-search button,.zentor-project,.skill-row,.lab-card,.contact-nav"
-    )].filter(node => {
-      const box = node.getBoundingClientRect();
-      return node!==lastPerch && box.width && box.top>75 && box.top<innerHeight-25;
-    });
-    if (ledges.length && (patrols%3!==0 || onTrail)) {
-      const target = ledges[Math.floor(Math.random()*ledges.length)];
-      lastPerch = target;
-      const message = patrols%4===0 ? target.dataset.pip || lines[line++ % lines.length] : "";
-      visit(target,message);
-    } else {
-      home = false;
-      setSmall(true);
-      const end = x>innerWidth/2 ? .06+Math.random()*.35 : .57+Math.random()*.33;
-      place(end*(innerWidth-46),innerHeight-58,false,"idle",Math.random()<.23);
+    const bridge = {left:innerWidth>800 ? innerWidth*.44 : 12,right:innerWidth-15,top:ground};
+    goToLedge(bridge);
+  } else if (choices.length && !reading && !fallen) {
+    const edge = choices[Math.floor(Math.random()*choices.length)];
+    lastPerch = edge.node;
+    const seat = edge.node.matches("button,.button") && Math.random()<.55;
+    const duration = goToLedge(edge,seat ? "sit" : "idle");
+    if (patrols%5===0) {
+      arrival = setTimeout(() => speak(edge.node.dataset.pip || lines[line++%lines.length]),duration);
     }
+  } else {
+    const left = x>innerWidth/2 ? 12 : innerWidth-width-12;
+    place(left,innerHeight-player.offsetHeight-14);
   }
   schedule(route?.finish==="sit" ? 950 : 90+Math.random()*210);
 }
@@ -305,7 +320,7 @@ document.addEventListener("click", event => {
   if (node && !reduced.matches && !node.matches("input")) {
     node.animate([{scale:"1"},{scale:".93",offset:.35},{scale:"1.035",offset:.75},{scale:"1"}],{duration:235});
   }
-  if (node?.id === "gallery-close" || pose==="hang") return;
+  if (node?.id === "gallery-close" || pose==="hang" || performing()) return;
   if (node && !node.matches("input")) react(node);
   else if (!node && !gallery.open && !getSelection().toString() && !reduced.matches) {
     if (pose==="hang" || document.body.classList.contains("eclipse")) return;
@@ -319,7 +334,10 @@ document.addEventListener("click", event => {
   }
 });
 document.addEventListener("focusin", event => {
-  if (event.target.matches("input,textarea,select")) react(event.target);
+  if (event.target.matches("input,textarea,select")) {
+    if (story) endStory();
+    react(event.target);
+  }
 });
 document.addEventListener("change", event => {
   if (!event.target.matches("input")) return;
@@ -333,26 +351,13 @@ gallery.addEventListener("close", () => {
   dock();
   schedule();
 });
-window.addEventListener("scroll", () => {
-  clearTimeout(scrollTimer);
-  clearTimeout(arrival);
-  if (pose==="hang" || gallery.open || reduced.matches) return;
-  if (home && scrollY>80) {
-    hint.hidden = true;
-    home = false;
-    setSmall(true);
-    place(x,innerHeight-58,false,"idle",true);
-    schedule();
-  }
-  scrollTimer = setTimeout(() => {
-    if (!route && !player.classList.contains("outdoors")) schedule(60);
-  },140);
-},{passive:true});
 window.addEventListener("resize", () => {
+  // Mobile browser chrome changes height throughout a swipe. Only reflow on width changes.
+  if (layoutWidth===innerWidth && matchMedia("(pointer:coarse)").matches) return;
+  layoutWidth=innerWidth;
+  window.dispatchEvent(new Event("pip-layout"));
   dock();
   schedule();
 });
 document.addEventListener("visibilitychange",resume);
 reduced.addEventListener("change",resume);
-dock();
-resume();

@@ -43,7 +43,7 @@ function createPipBody(ctx) {
     compression += compressionRate*dt;
     const walking = pose === "walk" || pose === "run";
     const lift = walking ? -Math.abs(Math.sin(phase))*(pose === "run" ? 1.1 : .7) : 0;
-    const breathing = state.still ? 0 : Math.sin(clock*3.6)*.32;
+    const breathing = state.still || pose==="frozen" ? 0 : Math.sin(clock*3.6)*.32;
     shoulderX = 12 + lean;
     shoulderY = 13 + lift + compression + breathing + (pose === "sit" ? 2 : 0);
 
@@ -100,6 +100,8 @@ function createPipBody(ctx) {
   }
   function paint(state) {
     const {pose,expression,grip,scarfLoose,vy} = state;
+    colors.r = state.scarfDye[0];
+    colors.o = state.scarfDye[1];
     const run = pose === "run";
     const sitting = pose === "sit";
     const air = pose === "jump";
@@ -132,6 +134,9 @@ function createPipBody(ctx) {
       if (sitting) { handX = origin+2; handY = hip; }
       if (pose==="cast" && side===1) { handX = sx+7; handY = sy-3; }
       if (handUp) { handX = sx+side*8; handY = 1; }
+      if (pose==="glide") { handX=11+side*10; handY=1; }
+      if (pose==="surf") { handX=11+side*10; handY=sy+side*Math.sin(clock*6)*3; }
+      if (pose==="sad") { handX=sx+side*3; handY=sy+5; }
       if (onRail) {
         handX = 22;
         handY = side===1 ? 6 : 14;
@@ -142,7 +147,7 @@ function createPipBody(ctx) {
       block("f",handX-1,handY-1,2,2);
     }
     arm(1);
-    for (const side of [1,-1]) {
+    for (const side of pose==="drive" ? [] : [1,-1]) {
       const push = stride*side;
       const lift = Math.max(0,-Math.cos(phase)*side)*(run ? 3 : 2);
       let footX = 12+side*2.5+push*(run ? 5 : 3.5);
@@ -151,6 +156,15 @@ function createPipBody(ctx) {
         const drop = limit(vy*.012,1.6);
         footX += side*(2-drop*.65);
         footY -= (side===1 ? 2 : 4)-drop;
+      }
+      if (pose==="glide") {
+        footX -= 3 + 2*Math.sin(clock*5+side);
+        footY -= 2+side*Math.sin(clock*4);
+      }
+      if (pose==="surf") { footX+=side*2; footY-=side*Math.sin(clock*6); }
+      if (pose==="kick" && side===1) {
+        footX=20;
+        footY=15;
       }
       if (onRail) {
         footX = sliding ? 6+side*3+sway*2 : (side===1 ? 20 : 9+sway);
@@ -163,7 +177,7 @@ function createPipBody(ctx) {
       const kneeX = (12+side*2+footX)/2+1+Math.max(0,compression)+(air || sitting ? 2 : 0);
       limb([[12+side*2,hip],[kneeX,(hip+footY)/2-.6],[footX,footY-1]],"h");
       block("x",footX-2,footY-2,6,4);
-      block("r",footX-1,footY-1,4,1);
+      block("b",footX-1,footY-1,4,1);
       block("w",footX-1,footY,4,1);
     }
     limb([[sx-2,sy],[10,hip],[14,hip],[sx+2,sy],[sx-2,sy]],"t");
@@ -172,14 +186,19 @@ function createPipBody(ctx) {
     block("y",sx+1,sy,1,4);
     arm(-1);
     const hx = Math.round(sx-7+lean*.35);
-    const hy = Math.round(sy-12+limit(vy*.004,1));
+    const hy = Math.round(sy-12+limit(vy*.004,1)+(pose==="sad" ? 2 : 0));
     head.forEach((row,j) => {
       for (let i=0;i<row.length;i++) if (row[i]!==" ") block(row[i],hx+i,hy+j);
     });
     for (const eye of [7,11]) {
       const ex = hx+eye;
       block("f",ex-1,hy+5,3,3);
-      if (clock>blinkAt || expression==="blink") block("x",ex-1,hy+7,3);
+      if (expression==="sad") {
+        block("x",ex-1,hy+6,3);
+        block("x",ex+(eye===7 ? 1 : -1),hy+5);
+        ctx.fillStyle = "#8cecff";
+        ctx.fillRect(ex,hy+7,1,2);
+      } else if (clock>blinkAt || expression==="blink") block("x",ex-1,hy+7,3);
       else if (expression==="happy" && !air) {
         block("x",ex,hy+6);
         block("x",ex-1,hy+7);
@@ -187,6 +206,7 @@ function createPipBody(ctx) {
       } else block("x",ex,hy+6,1,2);
     }
     if (air || pose==="hang" || expression==="surprised") block("x",hx+9,hy+8,2,2);
+    else if (expression==="sad") block("x",hx+8,hy+9,3);
     else if (expression==="happy") block("r",hx+8,hy+8,3);
     if (!scarfLoose) {
       block("r",sx-4,sy-2,9,2);

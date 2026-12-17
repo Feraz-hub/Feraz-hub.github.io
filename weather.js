@@ -135,7 +135,7 @@ function playWeather() {
   const reading = pendingWeather;
   const rect = conditions.getBoundingClientRect();
   if (!reading || rect.top < 0 || rect.bottom > innerHeight || document.hidden || gallery.open) return;
-  if (pose === "hang" || eclipseController) {
+  if (touring || pose === "hang" || eclipseController || performing()) {
     weatherDelay = setTimeout(playWeather,500);
     return;
   }
@@ -185,11 +185,11 @@ function playWeather() {
   showTimer = setTimeout(endWeatherShow,duration);
 }
 window.addEventListener("scroll", () => {
-  endWeatherShow();
+  if (performanceEffect) return;
   if (pendingWeather || (localWeather && Date.now()-lastWeatherShow > 45000)) {
     queueReaction(pendingWeather || localWeather);
   }
 },{passive:true});
-for (const event of ["pointerdown","keydown","resize","visibilitychange"]) {
+for (const event of ["pointerdown","keydown","pip-layout","visibilitychange"]) {
   window.addEventListener(event,endWeatherShow,true);
 }

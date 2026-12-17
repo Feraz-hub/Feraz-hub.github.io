@@ -5,11 +5,11 @@ let idleSince = performance.now();
 let nextFall = 30000;
 let deck = [];
 let fallen = false;
-let turn = 0;
+let nextStory = true;
 let trickTimer;
 function resetStage() {
   clearTimeout(trickTimer);
-  if (scarfLoose) {
+  if (scarfLoose && !story && !document.body.classList.contains("eclipse")) {
     scarfLoose = false;
     draw();
   }
@@ -18,7 +18,13 @@ function resetStage() {
   props.clear();
   effects.clear();
 }
-function wake() {
+function wake(event) {
+  if (event && ["scroll","wheel"].includes(event.type) && !fallen) {
+    idleSince = performance.now();
+    return;
+  }
+  if (event?.type==="pointerdown" && !fallen && (event.pointerType==="touch" || story)) return;
+  stuntUntil = 0;
   fallen = false;
   idleSince = performance.now();
   nextFall = 30000;
@@ -28,7 +34,7 @@ function wake() {
     if (pose === "cast" && !document.body.classList.contains("eclipse")) place(x,y,true);
   }
 }
-for (const type of ["pointerdown","keydown","scroll","resize","wheel","visibilitychange"]) {
+for (const type of ["pointerdown","keydown","scroll","pip-layout","wheel","visibilitychange"]) {
   window.addEventListener(type,wake,{capture:true,passive:true});
 }
 // Cursor movement restores the text, but incidental movement never interrupts a stunt.
@@ -58,6 +64,9 @@ function visible(selector) {
     const rect = node.getBoundingClientRect();
     return rect.top > 10 && rect.bottom < innerHeight-10 && rect.width > 0;
   });
+}
+function supportInPlace() {
+  if (footing?.node) useFooting(makeStep(x+player.offsetWidth/2,y+player.offsetHeight));
 }
 function tumble() {
   const blocks = visible("h1,h2,h3,p,.eyebrow,.repo-info a,.project-meta,.hero-links a,nav a,button:not(#player),.skill-row span,li,.text-link,.wordmark");
@@ -170,27 +179,34 @@ function cast(name) {
   }
 }
 function performTrick() {
-  if (pose === "hang" || performance.now()-idleSince < 3500 || document.getSelection().toString()) return false;
-  if (fallen) return false;
+  if (pose === "hang" || document.getSelection().toString()) return false;
+  if (fallen && performance.now()-idleSince < 40000) return false;
+  fallen = false;
   if (visible(".orb").length && performance.now() > eclipseReady) {
     eclipse();
     return true;
   }
   resetStage();
   if (performance.now()-idleSince > nextFall) {
+    supportInPlace();
     nextFall += 90000;
     fallen = true;
     tumble();
     return true;
   }
-  if (++turn % 2 === 0) return false;
+  if (nextStory) {
+    nextStory = false;
+    startStory();
+    return true;
+  }
+  nextStory = Math.random()<.74;
   if (!deck.length) {
-    deck = [...Object.keys(acrobatics),...Object.keys(spells),"carry","spotlight","forecast"];
+    deck = [...Object.keys(acrobatics),...Object.keys(spells),"carry","spotlight","forecast","gust","stairs"];
     for (let i=deck.length-1;i>0;i--) {
       const j = Math.floor(Math.random()*(i+1));
       [deck[i],deck[j]] = [deck[j],deck[i]];
     }
-    deck.push("gust","stairs");
+
   }
   const trick = deck.pop();
   const button = visible("main button:not(.image-button,.demo-preview),.hero-links a,.contact-nav")[0];
@@ -226,7 +242,7 @@ function gust() {
   scarf.innerHTML = '<b></b><b></b><b></b><b></b><b></b>';
   scarf.style.display = "flex";
   for (const [i,fold] of [...scarf.children].entries()) {
-    fold.style.cssText = "width:7px;height:8px;background:#ff5936;border-bottom:3px solid #b32b42";
+    fold.style.cssText = "width:7px;height:8px;background:"+scarfDye[1]+";border-bottom:3px solid "+scarfDye[0];
     animateProp(fold,Array.from({length:24},(_,j)=>({translate:"0 "+Math.sin(j-i)*5+"px"})),2150);
   }
   animateProp(scarf,[
@@ -263,9 +279,9 @@ let cooldown = 0;
 let previousY = scrollY;
 let lastInput = -Infinity;
 let lastWheel = -Infinity;
-let distanceScrolled = 0;
+
 let direction = 0;
-let crossing = 0;
+
 
 function releaseGrip() {
   if (!ride) return;
@@ -279,7 +295,7 @@ function releaseGrip() {
   pose = "idle";
   grip = 0;
   vx = vy = 0;
-  distanceScrolled = 0;
+
   previousY = scrollY;
   cooldown = performance.now()+3400;
   place(x-Math.min(innerWidth*.33,195),innerHeight-58,false,"idle",true);
@@ -291,19 +307,26 @@ function rideRail(now) {
   const elapsed = Math.max(0,now-start);
   const leap = Math.min(1,elapsed/310);
   const reach = 1-(1-leap)**3;
-  const descent = clamp((elapsed-410)/1120,0,1);
-  const slide = brake ? 0 : descent*descent*(2-descent);
+  const descent = clamp((elapsed-(brake ? 1140 : 410))/1120,0,1);
+  const slide = descent*descent*(2-descent);
   x = fromX + (right-fromX)*reach;
   y = fromY + (top-fromY)*reach - Math.min(60,fromY,top)*4*leap*(1-leap) + (bottom-top)*slide;
-  vy = brake || descent===1 ? 0 : (bottom-top)*(4*descent-3*descent*descent)*.42;
-  grip = leap===1 ? (brake ? 1 : 2) : 0;
+  vy = descent===1 ? 0 : (bottom-top)*(4*descent-3*descent*descent)*.42;
+  if (brake && elapsed>1140 && grip===1) {
+    document.documentElement.classList.remove("pip-braking");
+    window.removeEventListener("wheel",brakeWheel,true);
+    ride.brake=false;
+    ride.start+=730;
+  }
+  grip = leap===1 ? (ride.brake ? 1 : 2) : 0;
   slider.style.transform = "translateY("+Math.round(top+slide*(bottom-top)-2)+"px)";
   locate();
 }
-function startRide(now) {
-  const brake = rideCount%2===0;
+function startRide(now,selfLaunch=false) {
+  if (busy() || gallery.open || performing() || ride) return;
+  const brake = !selfLaunch && !matchMedia("(pointer:coarse)").matches && Math.random()<.42;
   const lines = brake ? stopLines : slideLines;
-  const message = lines[Math.floor(rideCount/2)%lines.length];
+  const message = lines[rideCount%lines.length];
   rideCount++;
   resetStage();
   clearTimeout(timer);
@@ -312,6 +335,7 @@ function startRide(now) {
   home = false;
   setSmall(true);
   route = null;
+  useFooting(null);
   vx = vy = 0;
   pose = "hang";
   grip = 0;
@@ -319,7 +343,7 @@ function startRide(now) {
   const root = document.documentElement;
   const bottom = Math.max(12,innerHeight-player.offsetHeight-18);
   const progress = scrollY/Math.max(1,root.scrollHeight-innerHeight);
-  const top = brake ? clamp(progress*bottom,58,bottom) : Math.min(70,bottom*.14);
+  const top = selfLaunch ? clamp(y,15,bottom*.3) : brake ? clamp(progress*bottom,58,Math.max(58,bottom*.38)) : Math.min(70,bottom*.14);
   rail.classList.toggle("brake",brake);
   document.body.append(rail);
   player.classList.add("on-rail");
@@ -328,8 +352,8 @@ function startRide(now) {
     window.addEventListener("wheel",brakeWheel,{passive:false,capture:true});
   }
   const right = rail.getBoundingClientRect().left + rail.offsetWidth/2 - player.offsetWidth;
-  ride = {start:now,fromX:x,fromY:y,top,bottom,right,brake};
-  rescue = setTimeout(releaseGrip,brake ? 1550 : 1710);
+  ride = {start:now,fromX:clamp(x,0,right),fromY:clamp(y,-48,innerHeight),top,bottom,right,brake};
+  rescue = setTimeout(releaseGrip,brake ? 2430 : 1710);
   speak(message);
 }
 function noteScrollInput() {
@@ -352,9 +376,10 @@ window.addEventListener("wheel", event => {
   noteScrollInput();
   if (!ride) lastWheel = lastInput;
 },{passive:true,capture:true});
-window.addEventListener("touchmove", noteScrollInput,{passive:true});
+window.addEventListener("touchstart",noteScrollInput,{passive:true,capture:true});
+window.addEventListener("touchmove",noteScrollInput,{passive:true,capture:true});
 window.addEventListener("pointerdown", event => {
-  releaseGrip();
+  if (ride?.brake || event.pointerType!=="touch") releaseGrip();
   if (event.clientX>=document.documentElement.clientWidth) noteScrollInput();
 },{capture:true,passive:true});
 window.addEventListener("keydown", event => {
@@ -362,34 +387,43 @@ window.addEventListener("keydown", event => {
   if (["PageDown","PageUp","ArrowDown","ArrowUp"," "].includes(event.key)) noteScrollInput();
   else lastInput = -Infinity;
 },true);
-for (const type of ["resize","blur","pagehide","visibilitychange"]) {
+for (const type of ["pip-layout","blur","pagehide","visibilitychange"]) {
   window.addEventListener(type,releaseGrip,true);
 }
 reduced.addEventListener("change",releaseGrip);
 document.addEventListener("click", event => {
-  if (event.target.closest("a,button,input,select,textarea")) {
+  if (event.target.closest(controls)) {
     lastInput = -Infinity;
-    distanceScrolled = 0;
+    releaseGrip();
   }
 },true);
 window.addEventListener("scroll", () => {
   const now = performance.now();
   const delta = scrollY-previousY;
   previousY = scrollY;
-  if (!delta || ride) return;
-  if (now-lastInput>950 || now<cooldown || reduced.matches || gallery.open ||
-      eclipseController || document.hidden || document.activeElement.matches("input,textarea,select,iframe")) {
-    distanceScrolled = 0;
+  if (!delta || ride || touring || gallery.open || reduced.matches || document.hidden) return;
+  if (eclipseController || performing() || performanceEffect) {
+    // When the page moves away during a stunt, weave a substitute under his boots.
+    supportInPlace();
     return;
   }
-  if (!distanceScrolled || direction!==Math.sign(delta)) {
-    direction = Math.sign(delta);
-    distanceScrolled = 0;
-    const feet = y+player.offsetHeight;
-    crossing = clamp(direction>0 ? feet : innerHeight-y,110,innerHeight*.43);
+  clearTimeout(arrival);
+  direction = Math.sign(delta);
+  followSurface(delta);
+  const behind = delta>0 ? y+player.offsetHeight < -24 : y>innerHeight+24;
+  if (!behind) return;
+  if (now-lastInput<=950 && now>=cooldown &&
+      !document.activeElement.matches("input,textarea,select,iframe")) {
+    startRide(now);
+  } else {
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => {
+      if (!busy() && !performing() && !gallery.open && (y+player.offsetHeight<0 || y>innerHeight)) {
+        dock();
+        schedule();
+      }
+    },220);
   }
-  distanceScrolled += Math.abs(delta);
-  if (distanceScrolled>=crossing) startRide(now);
 },{passive:true});
 const sun = document.querySelector(".orb");
 let eclipseReady = 0;
@@ -406,7 +440,7 @@ function restoreLight() {
   schedule();
 }
 async function eclipse() {
-  if (eclipseController || gallery.open) return;
+  if (eclipseController || gallery.open || story) return;
   releaseGrip();
   resetStage();
   clearTimeout(timer);
@@ -433,6 +467,7 @@ async function eclipse() {
   cloth.className = "eclipse-cloth";
   Object.assign(cloth.style,{left:box.left-12+"px",top:box.top-5+"px",width:box.width+20+"px",height:box.height+10+"px"});
   document.body.append(veil,cloth);
+  cloth.style.background = "linear-gradient("+scarfDye[1]+" 0 25%,"+scarfDye[0]+" 25% 82%,"+scarfDye[1]+" 82%)";
   const stretch = [{transform:"scale(.04,.09)"},{transform:"scale(1,.12)",offset:.54},{transform:"scale(1,1)"}];
   const dim = [{opacity:0},{opacity:.03,offset:.58},{opacity:.97}];
   const speed = reduced.matches ? 1 : 850;
@@ -453,12 +488,12 @@ async function eclipse() {
   speak("All yours, sky.");
 }
 sun.addEventListener("click",eclipse);
-for (const type of ["pointerdown","keydown","scroll","resize","visibilitychange"]) {
+for (const type of ["pointerdown","keydown","scroll","pip-layout","visibilitychange"]) {
   window.addEventListener(type,restoreLight,{capture:true,passive:true});
 }
 
 function signalGlitch() {
-  if (document.hidden || reduced.matches || gallery.open || fallen || eclipseController ||
+  if (document.hidden || touring || reduced.matches || gallery.open || fallen || eclipseController || performing() ||
       player.classList.contains("outdoors") || document.activeElement.matches("input,textarea,select") ||
       getSelection().toString()) return;
   const targets = visible("main h1,main h2,main h3,.eyebrow,.repo-info a,.intro-line,.skill-row h3");
