@@ -25,7 +25,7 @@ function wake() {
   if (props.size || effects.size || trickTimer) {
     resetStage();
     trickTimer = null;
-    if (pose === "cast") place(x,y,true);
+    if (pose === "cast" && !document.body.classList.contains("eclipse")) place(x,y,true);
   }
 }
 for (const type of ["pointermove","pointerdown","keydown","scroll","resize","wheel","visibilitychange"]) {
@@ -167,6 +167,10 @@ function cast(name) {
 function performTrick() {
   if (pose === "hang" || performance.now()-idleSince < 3500 || document.getSelection().toString()) return false;
   if (fallen) return true;
+  if (visible(".orb").length && performance.now() > eclipseReady) {
+    eclipse();
+    return true;
+  }
   resetStage();
   if (performance.now()-idleSince > nextFall) {
     nextFall += 90000;
@@ -287,3 +291,69 @@ window.addEventListener("scroll", () => {
   })),{duration:1440,easing:"ease-out"});
   rescue = setTimeout(releaseGrip,1850);
 },{passive:true});
+
+const sun = document.querySelector(".orb");
+let eclipseReady = 0;
+let eclipseController;
+function restoreLight() {
+  if (!eclipseController) return;
+  eclipseController.abort();
+  eclipseController = null;
+  document.body.classList.remove("eclipse");
+  document.querySelectorAll(".eclipse-veil,.eclipse-cloth").forEach(node => node.remove());
+  scarfLoose = false;
+  hint.hidden = true;
+  dock();
+  schedule();
+}
+async function eclipse() {
+  if (eclipseController || gallery.open) return;
+  releaseGrip();
+  resetStage();
+  clearTimeout(timer);
+  clearTimeout(arrival);
+  clearTimeout(scrollTimer);
+  eclipseReady = performance.now()+75000;
+  eclipseController = new AbortController();
+  const {signal} = eclipseController;
+  document.body.classList.add("eclipse");
+  const box = sun.getBoundingClientRect();
+  player.classList.add("small");
+  const duration = place(box.left-46,box.top+box.height/2-24,false,"idle",true);
+  speak(weather.classList.contains("night") ? "Moon blanket?" : "Too bright? I’ve got this.");
+  const pause = ms => new Promise(resolve => setTimeout(resolve,ms));
+  await pause(duration+220);
+  if (signal.aborted) return;
+  sprite.canvas.style.scale = "1";
+  pose = "cast";
+  scarfLoose = true;
+  draw();
+  const veil = document.createElement("div");
+  const cloth = document.createElement("div");
+  veil.className = "eclipse-veil";
+  cloth.className = "eclipse-cloth";
+  Object.assign(cloth.style,{left:box.left-12+"px",top:box.top-5+"px",width:box.width+20+"px",height:box.height+10+"px"});
+  document.body.append(veil,cloth);
+  const stretch = [{transform:"scale(.04,.09)"},{transform:"scale(1,.12)",offset:.54},{transform:"scale(1,1)"}];
+  const dim = [{opacity:0},{opacity:.03,offset:.58},{opacity:.97}];
+  const speed = reduced.matches ? 1 : 850;
+  cloth.animate(stretch,{duration:speed,fill:"both"});
+  veil.animate(dim,{duration:speed,fill:"both"});
+  hint.hidden = true;
+  await pause(speed+220);
+  if (signal.aborted) return;
+  speak("Oops!");
+  expression = "surprised";
+  draw();
+  await pause(1050);
+  if (signal.aborted) return;
+  for (const node of [cloth,veil]) node.getAnimations().forEach(animation => animation.reverse());
+  await pause(speed+40);
+  if (signal.aborted) return;
+  restoreLight();
+  speak("All yours, sky.");
+}
+sun.addEventListener("click",eclipse);
+for (const type of ["pointerdown","keydown","scroll","resize","visibilitychange"]) {
+  window.addEventListener(type,restoreLight,{capture:true,passive:true});
+}

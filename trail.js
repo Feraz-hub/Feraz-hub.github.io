@@ -93,7 +93,7 @@ function draw() {
       ink("x",eye+1,8+bounce);
     } else ink("x",eye,7+bounce,1,2);
   }
-  if (pose === "jump" || pose === "hang") ink("x",14,9+bounce,2,2);
+  if (pose === "jump" || pose === "hang" || expression === "surprised") ink("x",14,9+bounce,2,2);
   else if (expression === "happy") ink("r",13,10+bounce,3);
 }
 draw();
@@ -234,7 +234,7 @@ function schedule() {
   }, 5800);
 }
 function dock() {
-  if (drag || gallery.open || pose === "hang") return;
+  if (drag || gallery.open || pose === "hang" || document.body.classList.contains("eclipse")) return;
   const rect = trail.getBoundingClientRect();
   home = rect.top >= -8 && rect.bottom < innerHeight + 65;
   player.classList.toggle("small", !home);
@@ -304,7 +304,7 @@ function react(node) {
 }
 document.addEventListener("click", event => {
   const node = event.target.closest(controls);
-  if (node === player) return;
+  if (node === player || node?.matches(".orb")) return;
   if (node && !reduced.matches && !node.matches("input")) {
     node.animate([{scale:"1"},{scale:".93",offset:.35},{scale:"1.035",offset:.75},{scale:"1"}],{duration:235});
   }

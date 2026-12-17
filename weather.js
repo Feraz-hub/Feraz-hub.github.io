@@ -40,6 +40,10 @@ function showCity(city) {
   query("https://api.open-meteo.com/v1/forecast?" + params, ({current,daily}) => {
     const label = sky(current.weather_code);
     weather.dataset.sky = label;
+    const object = current.is_day ? "sun" : "moon";
+    const orb = weather.querySelector(".orb");
+    orb.title = "Let Pip cover the " + object;
+    orb.setAttribute("aria-label",orb.title);
     weather.classList.toggle("night",!current.is_day);
     statusLine.textContent = city.name + ", " + city.country + " · " + current.time.slice(11) + " local";
     const temp = document.createElement("strong");
