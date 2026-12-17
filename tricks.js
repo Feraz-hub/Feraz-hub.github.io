@@ -91,7 +91,7 @@ function tumble() {
           {transform:"translateY("+drop+"px)",offset:.72},
           {transform:"translateY("+(drop-18)+"px)",offset:.85},
           {transform:"translateY("+drop+"px) rotate("+(Math.random()*26-13)+"deg)"}
-        ],1050,Math.random()*450);
+        ],1490,Math.random()*540);
       }
     }
     seen.add(block);
@@ -99,24 +99,6 @@ function tumble() {
     if (props.size >= 150) break;
   }
   speak("Uh… gravity slipped.");
-}
-function staircase() {
-  setSmall(true);
-  const direction = x < innerWidth/2 ? 1 : -1;
-  const start = clamp(x,8,innerWidth-55);
-  const base = clamp(y,165,innerHeight-68);
-  place(start,base,true);
-  speak("Stairs? I know a spell.");
-  function step(i) {
-    const left = start + direction*i*Math.min(34,innerWidth/11);
-    const top = base-i*32;
-    const stair = prop("",left,top+48);
-    stair.className = "pip-step";
-    animateProp(stair,[{scale:"0",rotate:"-15deg"},{scale:"1",rotate:"0deg"}],220);
-    place(left,top,false,i===4?"sit":"idle",true);
-    if (i<4) trickTimer = setTimeout(() => step(i+1),510);
-  }
-  step(1);
 }
 function carry(button) {
   const box = button.getBoundingClientRect();
@@ -175,7 +157,7 @@ function cast(name) {
       if (path==="fountain") { dx = (i-6)*19*t; dy = -360*t*(1-t); }
       frames.push({transform:`translate(${dx}px,${dy}px)`,opacity:Math.min(1,6*t,6*(1-t))});
     }
-    animateProp(particle,frames,1550,i*65);
+    animateProp(particle,frames,2030,i*75);
   }
 }
 function performTrick() {
@@ -194,6 +176,7 @@ function performTrick() {
     tumble();
     return true;
   }
+  if (Math.random()<.29 && playNearby()) return true;
   if (nextStory) {
     nextStory = false;
     startStory();
@@ -211,7 +194,7 @@ function performTrick() {
   const trick = deck.pop();
   const button = visible("main button:not(.image-button,.demo-preview),.hero-links a,.contact-nav")[0];
   if (trick==="gust") gust();
-  else if (trick==="stairs") staircase();
+  else if (trick==="stairs") startStory("stairs");
   else if (trick==="carry" && button) carry(button);
   else if (trick==="spotlight" && button) {
     animateProp(button,[{outline:"0 solid transparent"},{outline:"5px solid #ffad42"},{outline:"0 solid transparent"}],1600);
@@ -223,7 +206,7 @@ function performTrick() {
     animateProp(sprite.canvas,acrobatics[trick].map(value => {
       const [dx,dy,rotation] = value.split(" ");
       return {transform:`translate(${dx}px,${dy}px) rotate(${rotation}deg)`};
-    }),1550);
+    }),trick==="nap" ? 3300 : 2290);
   } else cast(spells[trick] ? trick : "fireflies");
   return true;
 }
@@ -233,8 +216,7 @@ function gust() {
   const sign = x > innerWidth/2 ? -1 : 1;
   const end = sign > 0 ? innerWidth - 66 : 14;
   const distance = end-x;
-  const ground = clamp(y,90,innerHeight-60);
-  place(x,ground,true);
+  const ground = y;
   scarfLoose = true;
   draw();
   speak("Hey! My speed scarf!");
@@ -264,7 +246,7 @@ function gust() {
     },Math.max(duration,1300));
   },800);
 }
-// Only user scrolling starts a ride. Anchor navigation and focus changes must finish normally.
+// Rail rides start from high perches. Keep anchor navigation and touch scrolling native.
 const stopLines = ["Wait! I’m watching this.", "Hang on, I like this bit!", "One second. Nearly got it!"];
 const slideLines = ["Express lane!", "Wheee! No stairs!", "Next stop, the bottom!"];
 const rail = document.createElement("div");
@@ -305,9 +287,9 @@ function releaseGrip() {
 function rideRail(now) {
   const {start,fromX,fromY,top,bottom,right,brake} = ride;
   const elapsed = Math.max(0,now-start);
-  const leap = Math.min(1,elapsed/310);
+  const leap = Math.min(1,elapsed/530);
   const reach = 1-(1-leap)**3;
-  const descent = clamp((elapsed-(brake ? 1140 : 410))/1120,0,1);
+  const descent = clamp((elapsed-(brake ? 1140 : 615))/1560,0,1);
   const slide = descent*descent*(2-descent);
   x = fromX + (right-fromX)*reach;
   y = fromY + (top-fromY)*reach - Math.min(60,fromY,top)*4*leap*(1-leap) + (bottom-top)*slide;
@@ -316,7 +298,7 @@ function rideRail(now) {
     document.documentElement.classList.remove("pip-braking");
     window.removeEventListener("wheel",brakeWheel,true);
     ride.brake=false;
-    ride.start+=730;
+    ride.start+=525;
   }
   grip = leap===1 ? (ride.brake ? 1 : 2) : 0;
   slider.style.transform = "translateY("+Math.round(top+slide*(bottom-top)-2)+"px)";
@@ -353,7 +335,7 @@ function startRide(now,selfLaunch=false) {
   }
   const right = rail.getBoundingClientRect().left + rail.offsetWidth/2 - player.offsetWidth;
   ride = {start:now,fromX:clamp(x,0,right),fromY:clamp(y,-48,innerHeight),top,bottom,right,brake};
-  rescue = setTimeout(releaseGrip,brake ? 2430 : 1710);
+  rescue = setTimeout(releaseGrip,brake ? 2830 : 2320);
   speak(message);
 }
 function noteScrollInput() {
@@ -402,6 +384,8 @@ window.addEventListener("scroll", () => {
   const delta = scrollY-previousY;
   previousY = scrollY;
   if (!delta || ride || touring || gallery.open || reduced.matches || document.hidden) return;
+  if (story?.kind==="catchWind") return catchWind(delta);
+  if (story?.kind==="buttonGame") return;
   if (eclipseController || performing() || performanceEffect) {
     // When the page moves away during a stunt, weave a substitute under his boots.
     supportInPlace();
@@ -410,11 +394,11 @@ window.addEventListener("scroll", () => {
   clearTimeout(arrival);
   direction = Math.sign(delta);
   followSurface(delta);
-  const behind = delta>0 ? y+player.offsetHeight < -24 : y>innerHeight+24;
+  const behind = delta>0 ? y+player.offsetHeight < -6 : y>innerHeight+6;
   if (!behind) return;
-  if (now-lastInput<=950 && now>=cooldown &&
+  if (now-lastInput<=1200 &&
       !document.activeElement.matches("input,textarea,select,iframe")) {
-    startRide(now);
+    catchWind(delta);
   } else {
     clearTimeout(scrollTimer);
     scrollTimer = setTimeout(() => {
@@ -470,7 +454,7 @@ async function eclipse() {
   cloth.style.background = "linear-gradient("+scarfDye[1]+" 0 25%,"+scarfDye[0]+" 25% 82%,"+scarfDye[1]+" 82%)";
   const stretch = [{transform:"scale(.04,.09)"},{transform:"scale(1,.12)",offset:.54},{transform:"scale(1,1)"}];
   const dim = [{opacity:0},{opacity:.03,offset:.58},{opacity:.97}];
-  const speed = reduced.matches ? 1 : 850;
+  const speed = reduced.matches ? 1 : 1120;
   cloth.animate(stretch,{duration:speed,fill:"both"});
   veil.animate(dim,{duration:speed,fill:"both"});
   hint.hidden = true;
@@ -508,8 +492,8 @@ function signalGlitch() {
     {filter:split,translate:"-2px 0",clipPath:"inset(12% 0 0 0)"},
     {filter:"none",translate:"0 0"}
   ];
-  target.animate(frames,{duration:370,easing:"steps(6,end)"});
-  sprite.canvas.animate(frames,{duration:320,delay:80,easing:"steps(6,end)"});
+  target.animate(frames,{duration:520,easing:"steps(6,end)"});
+  sprite.canvas.animate(frames,{duration:470,delay:80,easing:"steps(6,end)"});
 }
 function scheduleGlitch() {
   setTimeout(() => {

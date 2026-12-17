@@ -31,24 +31,31 @@ function nextStop() {
   const top=node.getBoundingClientRect().top+from;
   const destination=clamp(top-Math.min(190,innerHeight*.26),0,document.documentElement.scrollHeight-innerHeight);
   const start=performance.now();
-  const duration=clamp(Math.abs(destination-from)*.5,550,2050);
+  const duration=clamp(Math.abs(destination-from)*.76,850,4100);
   hint.hidden=true;
+  route=null;
+  const startX=x, startY=y;
+  const endX=clamp(node.getBoundingClientRect().left+12,8,innerWidth-player.offsetWidth-8);
+  const endY=clamp(top-destination-player.offsetHeight,20,innerHeight-80);
   pose="glide";
   useFooting(null);
   function travel(now) {
     const t=clamp((now-start)/duration,0,1);
-    window.scrollTo({top:from+(destination-from)*t*t*(3-2*t),behavior:"instant"});
+    const p=t*t*(3-2*t);
+    x=startX+(endX-startX)*p;
+    y=startY+(endY-startY)*p-Math.sin(Math.PI*p)*Math.min(58,startY,endY);
+    locate();
+    window.scrollTo({top:from+(destination-from)*p,behavior:"instant"});
     if (t<1) {
       tourFrame=requestAnimationFrame(travel);
       return;
     }
-    const box=node.getBoundingClientRect();
+    pose="idle";
     const edge=ledgesInView().find(item => item.node===node);
-    if (edge) place(edge.left,edge.top-player.offsetHeight,true,"idle",false,edge);
-    else place(box.left+8,clamp(box.top-48,90,innerHeight-82),true);
+    useFooting(edge && Math.abs(edge.top-y-player.offsetHeight)<2 && x+player.offsetWidth<=edge.right ? edge : makeStep(x+player.offsetWidth/2,y+player.offsetHeight));
     speak(words);
     clearTimeout(silence);
-    tourTimer=setTimeout(nextStop,5100);
+    tourTimer=setTimeout(nextStop,6250);
   }
   tourFrame=requestAnimationFrame(travel);
 }
@@ -65,7 +72,7 @@ function beginTour() {
   fallen=false;
   touring=true;
   setSmall(true);
-  place(innerWidth*.68,innerHeight*.36,true);
+  route=null;
   nextStop();
 }
 for(const event of ["pointerdown","pointermove","touchstart","wheel","keydown","visibilitychange","pagehide","pip-layout"]) {

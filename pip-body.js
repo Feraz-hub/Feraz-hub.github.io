@@ -33,7 +33,7 @@ function createPipBody(ctx) {
     const speed = Math.abs(vx);
     clock += dt;
     if (clock > blinkAt + .13) blinkAt = clock + 2 + Math.random()*3;
-    if (pose === "walk" || pose === "run") phase += dt*Math.min(pose === "run" ? 15 : 17,speed*.21);
+    if (pose === "walk" || pose === "run") phase += dt*Math.min(pose === "run" ? 12 : 10,speed*.18);
     const accel = limit((speed-previousSpeed)/dt,1200);
     previousSpeed = speed;
     const targetLean = limit(speed*.009 + accel*.001,2.2);
@@ -43,7 +43,7 @@ function createPipBody(ctx) {
     compression += compressionRate*dt;
     const walking = pose === "walk" || pose === "run";
     const lift = walking ? -Math.abs(Math.sin(phase))*(pose === "run" ? 1.1 : .7) : 0;
-    const breathing = state.still || pose==="frozen" ? 0 : Math.sin(clock*3.6)*.32;
+    const breathing = state.still || pose==="frozen" ? 0 : Math.sin(clock*2.9)*.32;
     shoulderX = 12 + lean;
     shoulderY = 13 + lift + compression + breathing + (pose === "sit" ? 2 : 0);
 

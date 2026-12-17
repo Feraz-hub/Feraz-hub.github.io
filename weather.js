@@ -131,12 +131,26 @@ function queueReaction(reading) {
   clearTimeout(weatherDelay);
   weatherDelay = setTimeout(playWeather,450);
 }
-function playWeather() {
+function playWeather(arrived=false) {
   const reading = pendingWeather;
   const rect = conditions.getBoundingClientRect();
-  if (!reading || rect.top < 0 || rect.bottom > innerHeight || document.hidden || gallery.open) return;
-  if (touring || pose === "hang" || eclipseController || performing()) {
+  if (reduced.matches || !reading || rect.top < 0 || rect.bottom > innerHeight || document.hidden || gallery.open) return;
+  if (touring || pose === "hang" || eclipseController || performing() || fallen) {
     weatherDelay = setTimeout(playWeather,500);
+    return;
+  }
+  if (!arrived) {
+    clearTimeout(timer);
+    clearTimeout(arrival);
+    resetStage();
+    setSmall(true);
+    const duration=place(rect.right-96,rect.top+4,false,"idle",true);
+    weatherDelay=setTimeout(()=>playWeather(true),duration+80);
+    schedule(duration+400);
+    return;
+  }
+  if (route) {
+    weatherDelay=setTimeout(()=>playWeather(true),100);
     return;
   }
   pendingWeather = null;
@@ -155,7 +169,7 @@ function playWeather() {
   const flying = kind === "Rain" || (kind === "Drizzle" && wind >= 20);
   player.classList.add("small","outdoors");
   home = false;
-  place(rect.right-96,rect.top+4,true);
+
   sprite.canvas.style.scale = "1";
   pose = gear === "umbrella" ? "cast" : "idle";
   speak(line);
@@ -179,7 +193,7 @@ function playWeather() {
     translate,rotate: (i===0 || i===steps.length-1 ? 0 : i%2 ? -9 : 9)+"deg",
     opacity:kind==="Fog" && i===1 ? .12 : 1
   }));
-  const duration = flying ? clamp(4200-wind*18,2900,4200) : 2900;
+  const duration = flying ? clamp(5450-wind*12,4600,5450) : 3850;
   performanceEffect = player.animate(reduced.matches ? [{opacity:1},{opacity:1}] : path,
     {duration,easing:"linear"});
   showTimer = setTimeout(endWeatherShow,duration);
@@ -193,3 +207,9 @@ window.addEventListener("scroll", () => {
 for (const event of ["pointerdown","keydown","pip-layout","visibilitychange"]) {
   window.addEventListener(event,endWeatherShow,true);
 }
+
+reduced.addEventListener("change", () => {
+  if (!reduced.matches) return;
+  clearTimeout(weatherDelay);
+  endWeatherShow();
+});

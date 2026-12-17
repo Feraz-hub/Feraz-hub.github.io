@@ -14,13 +14,13 @@ let thawTimer;
 
 function chooseStory() {
   if (!stories.length) {
-    stories = ["frost","fire","glide","carpet","hatch","garden","slip","cook","arcade","sling","hook","hoops","football","grow","drive","hero"];
+    stories = ["frost","fire","glide","carpet","hatch","garden","slip","cook","arcade","sling","hook","hoops","football","grow","drive","hero","stairs","rift","invasion"];
     for (let i=stories.length-1;i>0;i--) {
       const j = Math.floor(Math.random()*(i+1));
       [stories[i],stories[j]] = [stories[j],stories[i]];
     }
     if (!lastStory) {
-      const first = stories.indexOf(pick(["fire","frost","carpet","glide"]));
+      const first = stories.indexOf(pick(["invasion","stairs","rift","hero","glide"]));
       stories.push(stories.splice(first,1)[0]);
     } else if (stories.at(-1)===lastStory) stories.reverse();
   }
@@ -38,8 +38,10 @@ function chooseStory() {
 }
 function startStory(kind=chooseStory(), mishap=Math.random()<.78) {
   if (busy() || gallery.open) return;
-  const plant = kind==="grow" && pick(visible(".hero-links .button,.filter,#forecast button").filter(b => b.getBoundingClientRect().top>110));
-  if (kind==="grow" && !plant) kind="garden";
+  if (["grow","garden","stairs","invasion","hero"].includes(kind)) setSmall(true);
+  const plant = (kind==="grow" || kind==="garden") && gardenSpot();
+  if (plant) kind="grow";
+  else if (kind==="grow") kind="garden";
   resetStage();
   clearTimeout(arrival);
   clearTimeout(timer);
@@ -50,31 +52,33 @@ function startStory(kind=chooseStory(), mishap=Math.random()<.78) {
   vx=vy=0;
   home=false;
 
-  if (plant) {
-    setSmall(true);
-    const box=plant.getBoundingClientRect();
-    place(box.left>innerWidth/2 ? box.left-50 : box.right+4,box.top-40,true);
-  }
   const width=player.offsetWidth, height=player.offsetHeight;
-  if (kind!=="heist" && (y<80 || y>innerHeight-height-10 || x<8 || x>innerWidth-width-8)) {
-    place(clamp(x,10,innerWidth-width-10),clamp(y,95,innerHeight-height-16),true);
-  }
-  const dir = plant ? (plant.getBoundingClientRect().left<x ? -1:1) : x+width/2<innerWidth/2 ? 1 : -1;
+  const dir = plant ? plant.dir : x+width/2<innerWidth/2 ? 1 : -1;
+  const walkIn=!["heist","catchWind","buttonGame"].includes(kind);
+  const left=plant ? plant.root-dir*76-width/2 : x;
+  const top=plant ? plant.bed.top-height-12 : Math.max(y,kind==="stairs" ? Math.min(235,innerHeight*.57) : 85);
   sprite.canvas.style.scale = dir<0 ? "-1 1" : "1 1";
-  const full = kind==="frost" || kind==="fire";
-  const flying = kind==="glide" || kind==="carpet";
+  const full = ["frost","fire","invasion","hero","rift","stairs","grow"].includes(kind);
+  const flying = kind==="glide" || kind==="carpet" || kind==="catchWind";
   const cols = flying ? 70 : 128;
   magicLayer.width = full ? Math.ceil(innerWidth/2) : cols;
   magicLayer.height = full ? Math.ceil(innerHeight/2) : 80;
   magicLayer.style.width = full ? "100%" : width*cols/22+"px";
   magicLayer.style.height = full ? "100%" : width*80/22+"px";
   magicLayer.style.transform = "none";
+  magicLayer.classList.toggle("behind",kind==="carpet" || kind==="rift");
   document.body.append(magicLayer);
   player.classList.add("casting");
   const dye = pick(dyes.filter(pair => pair[0]!==scarfDye[0]));
-  story = {kind,start:performance.now(),left:x,top:y,dir,width,height,mishap,dye,
+  // Keep DOM effects on the same clock as the sprite. Input-driven scenes
+  // and spatial spells already supply their own timing.
+  const pace = ["catchWind","buttonGame","stairs","rift","hero","invasion","grow","frost"].includes(kind) ? 1000 : 1230;
+  story = {kind,pace,start:performance.now(),left:x,top:y,dir,width,height,mishap,dye,
     lastCue:"",full,plant,animations:[]};
-  if (!footing) useFooting(makeStep(x+width/2,y+height));
+  if (walkIn && (plant || Math.abs(top-y)>1 || y>innerHeight-height-10 || x<6 || x>innerWidth-width-6)) {
+    story.approach=place(clamp(left,8,innerWidth-width-8),clamp(top,6,innerHeight-height-12));
+  }
+  if (!route && !footing && walkIn) useFooting(makeStep(x+width/2,y+height));
   pose = "cast";
   hint.hidden = true;
   expression = "calm";
@@ -92,12 +96,15 @@ function thaw() {
 function endStory() {
   if (!story) return;
   thaw();
+  if (story.approach) route=null;
   magicLayer.remove();
+  magicLayer.classList.remove("behind");
   player.classList.remove("casting");
   sprite.canvas.style.rotate="";
   sprite.canvas.style.scale = story.dir<0 ? "-1 1" : "1 1";
   sprite.canvas.style.transformOrigin="";
   for (const effect of story.animations) effect.cancel();
+  story.cleanup?.();
   if (story.loot) story.loot.remove();
   if (story.kind==="heist" && !story.loot && stolen) {
     clearTimeout(stolen.timerId);
@@ -110,11 +117,11 @@ function endStory() {
   hint.hidden = true;
   vx=vy=0;
   if (!footing) useFooting(makeStep(x+player.offsetWidth/2,y+player.offsetHeight));
-  if (x<0 || x>innerWidth-player.offsetWidth || y<0 || y>innerHeight-player.offsetHeight) dock();
+  if (x<0 || x>innerWidth-player.offsetWidth || y<0 || y>innerHeight-player.offsetHeight) place(x,y);
   nextTrick = performance.now()+3100+Math.random()*3800;
   cooldown = performance.now()+1100;
   draw();
-  schedule(220);
+  schedule(650);
 }
 function pixel(color,left,top,w=1,h=1) {
   art.fillStyle=color;
@@ -237,41 +244,48 @@ function fire(t,s) {
 // Both forms share Pip's current warp and weft. Draw into a tiny pixel grid so
 // neighboring yarns touch, even on devices with fractional display scaling.
 function weaveCarpet(t) {
-  const [dark,light] = scarfDye;
-  const gold = "#ffdf77";
-  const ink = "#251435";
-  const phase = t*5;
-  for(let i=-25;i<=25;i++) {
-    const u = i/25;
-    const wave = Math.round(Math.sin(phase-i*.17)*(1+Math.abs(u)) - Math.pow(u,6)*3);
-    const top = 9+wave;
-    const edge = Math.abs(i);
-    pixel(ink,i,top-1,1,11);
-    pixel(dark,i,top,1,8);
-    pixel(light,i,top,1,2);
-    pixel(gold,i,top+2);
-    pixel(gold,i,top+6);
-    pixel("#713149",i,top+8);
-    if (edge>=23) {
-      pixel(edge===24 ? gold : light,i,top,1,8);
-    } else {
-      const diamond = Math.abs(((i+25)%8)-4);
-      if (diamond<=2) {
-        pixel(gold,i,top+3+diamond);
-        pixel(gold,i,top+5-diamond);
+  const [warp,weft]=scarfDye;
+  const phase=(t-.8)*4.6;
+  const unfurl=easeInOut(progress(t-.8,.58))*easeInOut(progress(6-t,.54));
+  const ink="#291932",gold="#ffd170",cream="#fff1b8";
+  art.save();
+  art.translate(0,12);
+  art.rotate(story.bank || 0);
+  art.scale(.18+.82*unfurl,.3+.7*unfurl);
+  // A tilted rug with a rolled nose, two borders, a woven medallion,
+  // free tassels and a flatter patch under the rider’s weight.
+  for (let i=-28;i<=28;i++) {
+    const edge=Math.abs(i);
+    const curl=-(i>0?6:3)*(i/28)**4;
+    const ripple=Math.sin(phase+i*.23)*2.6*(edge/28)**1.4;
+    const row=Math.round(curl+ripple);
+    const skew=Math.round(i*.055);
+    const back=row-3+skew;
+    pixel(ink,i,back-1,1,11);
+    pixel("#77314b",i,back+6,1,3);
+    pixel(warp,i,back,1,7);
+    pixel(weft,i,back+1,1,4);
+    pixel(gold,i,back,1,1);
+    pixel(gold,i,back+6,1,1);
+    if (edge===22 || edge===25) pixel(gold,i,back,1,7);
+    if (edge<22) {
+      const d=Math.abs((i+35)%14-7);
+      if (d<6) {
+        const a=Math.round(d*.5);
+        pixel(warp,i,back+a,1,7-a*2);
+        pixel(gold,i,back+a);
+        pixel(gold,i,back+6-a);
+        if (d<2) pixel(cream,i,back+3);
       }
-      if (diamond===0) pixel(light,i,top+4);
     }
-    if (edge===25) {
-      const side = Math.sign(i);
-      for (let j=0;j<3;j++) {
-        const sway = Math.round(Math.sin(phase+j)*1.3);
-        pixel(gold,i+side,top+j*3,1,3);
-        pixel(light,i+side*2,top+j*3+1+sway,1,3);
-        pixel(gold,i+side*2,top+j*3+4+sway);
-      }
+    if (edge===28) for(let k=0;k<4;k++) {
+      const side=Math.sign(i);
+      const tip=Math.sin(phase*1.4+k)*1.5;
+      lineBetween(i,back+k*2,i+side*4,back+k*2+tip+2,gold,1);
+      pixel(cream,i+side*4,back+k*2+tip+2,1,2);
     }
   }
+  art.restore();
 }
 function weaveGlider(t) {
   const [dark,light] = scarfDye;
@@ -309,7 +323,7 @@ function weaveGlider(t) {
 }
 function fly(t,s) {
   const carpet = s.kind==="carpet";
-  const travelTime = 3.65;
+  const travelTime = carpet ? 5.2 : 4.45;
   const progress = clamp((t-.8)/travelTime,0,1);
   if (t<.8) {
     say("launch",carpet ? "Who needs a runway?" : "Wind looks good!");
@@ -320,26 +334,45 @@ function fly(t,s) {
     if (footing) useFooting(null);
     scarfLoose=true;
     pose=carpet ? "surf" : "glide";
-    const margin = Math.min(innerWidth*.25, s.width*.92);
+    const margin = Math.min(innerWidth*.25, s.width*1.06);
     const dest = s.dir===1 ? innerWidth-s.width-margin : margin;
     const ease = progress*progress*(3-2*progress);
-    const endY = innerHeight-s.height-48;
+    if (!s.destination) {
+      const ledges=ledgesInView().filter(edge => edge.top>innerHeight*.52 &&
+        !edge.node.matches(":focus,.orb,.pip-missing") && (s.dir>0 ? edge.right>s.left+s.width : edge.left<s.left));
+      const surface=pick(ledges);
+      s.destination=surface ? {left:clamp(dest,surface.left,surface.right-s.width),top:surface.top-s.height,surface,scroll:scrollY} :
+        {left:dest,top:innerHeight-s.height-48};
+    }
+    const endY = s.destination.top;
     const altitude = Math.min(innerHeight*.26,Math.max(0,s.top-135));
-    x=s.left+(dest-s.left)*ease;
+    x=s.left+(s.destination.left-s.left)*ease;
     y=s.top+(endY-s.top)*ease-Math.sin(progress*Math.PI)*altitude;
     y+=Math.sin(progress*4*Math.PI)*14;
+    if (carpet) {
+      s.bank=Math.sin(progress*2*Math.PI)*-.11;
+      sprite.canvas.style.rotate=(s.bank*s.dir)+"rad";
+      sprite.canvas.style.transformOrigin="50% 96%";
+      vy=Math.cos(progress*4*Math.PI)*12;
+    }
     hint.hidden = true;
     return;
   }
   if (!footing) {
-    useFooting(makeStep(x+s.width/2,y+s.height));
+    sprite.canvas.style.rotate="";
+    if (s.destination) {
+      x=s.destination.left;
+      y=s.destination.top;
+    }
+    const bed=s.destination?.surface;
+    useFooting(bed?.node?.isConnected && s.destination.scroll===scrollY ? bed : makeStep(x+s.width/2,y+s.height));
     body.land(195);
   }
   scarfLoose=false;
   pose="idle";
   say("down",carpet ? "Five stars. Would fly again." : "Stuck the landing!");
-  burst(0,9,(t-4.45)*1.6,["#fff1ab",scarfDye[1]]);
-  if (t>5.85) endStory();
+  burst(0,9,(t-.8-travelTime)*1.4,["#fff1ab",scarfDye[1]]);
+  if (t>travelTime+2.3) endStory();
 }
 function garden(t,s) {
   if (t<1.4) {
@@ -422,11 +455,21 @@ function slip(t,s) {
   locate();
   if(t>2.85) endStory();
 }
-const scenes = {grow,drive,hero,frost,fire,glide:fly,carpet:fly,garden,hatch,slip,heist,arcade:pocket,cook:pocket,sling:pocket,hook:pocket,hoops:pocket,football:pocket};
+const scenes = {drive,frost,fire,glide:fly,carpet:fly,garden,hatch,slip,heist,arcade:pocket,cook:pocket,sling:pocket,hook:pocket,hoops:pocket,football:pocket};
 function animateStory(now) {
   const s=story;
-  const t=(now-s.start)/1000;
-  const flying = s.kind==="glide" || s.kind==="carpet";
+  if (s.approach) {
+    advance(now);
+    if (route) return;
+    s.approach=0;
+    s.left=x;
+    s.top=y;
+    s.start=now;
+    sprite.canvas.style.scale=s.dir===1?"1":"-1 1";
+    pose="cast";
+  }
+  const t=Math.max(0,now-s.start)/(s.pace || 1000);
+  const flying = s.kind==="glide" || s.kind==="carpet" || s.kind==="catchWind";
   const scale=s.full ? s.width/44 : 1;
   art.setTransform(1,0,0,1,0,0);
   art.clearRect(0,0,magicLayer.width,magicLayer.height);
@@ -434,7 +477,8 @@ function animateStory(now) {
   else art.translate(magicLayer.width/2,40);
   art.scale(scale*s.dir,scale);
   scenes[s.kind](t,s);
-  if (!story) return;
+  if (story!==s) return;
+  if (s.full) locate();
   if (!s.full) {
     const left=x+s.width/2-magicLayer.width*s.width/44;
     const top=y+s.height/2-40*s.width/22;
@@ -487,8 +531,11 @@ function stealButton(button) {
   const original=button.textContent;
   const label=button.getAttribute("aria-label");
   const above=!!button.closest("#forecast");
-  const hidingPlace=document.querySelector(above ? ".repo-heading" : ".lab-grid");
-  const clue=above ? "↑ Arcade" : "↓ Playground";
+  const [selector,destination]=pick(above
+    ? [[".repo-heading","Arcade"],[".creative-grid","3D work"]]
+    : [[".lab-grid","Playground"],[".skills","About"],[".socials","Contact"]]);
+  const hidingPlace=document.querySelector(selector);
+  const clue=(above ? "↑ " : "↓ ")+destination;
   const cache=document.createElement("button");
   cache.className="pip-cache";
   cache.textContent="Found it! "+original.split("\n")[0];
@@ -505,6 +552,7 @@ function stealButton(button) {
   story.box=box;
   story.original=original;
   story.clue=clue;
+  story.destination=destination;
   story.cache=cache;
   story.hidingPlace=hidingPlace;
   story.above=above;
@@ -515,7 +563,7 @@ function heist(t,s) {
   const targetY=clamp(box.top-s.height,10,innerHeight-s.height);
   if (t<.95) {
     useFooting(null);
-    const k=t/.95;
+    const k=easeInOut(t/.95);
     pose="jump";
     x=s.left+(targetX-s.left)*k;
     y=s.top+(targetY-s.top)*k-Math.sin(k*Math.PI)*Math.min(s.top,targetY,62);
@@ -524,7 +572,7 @@ function heist(t,s) {
     if (!s.loot) {
       button.textContent=clue;
       button.classList.add("pip-missing");
-      button.setAttribute("aria-label","Find "+s.original+" in the "+(above?"arcade":"playground")+". Escape to restore.");
+      button.setAttribute("aria-label","Find "+s.original+" near "+s.destination+". Escape to restore.");
       const loot=document.createElement("span");
       loot.className="pip-loot";
       loot.textContent=s.original;
@@ -547,8 +595,7 @@ function heist(t,s) {
     s.loot.style.top=Math.max(0,y-box.height+3+Math.sin(17*t)*2)+"px";
     if (t>2.7) {
       endStory();
-      dock();
-      speak(above?"I hid it by the arcade!":"Try the Playground!");
+      speak("Look near "+s.destination+"!");
     }
   }
   locate();
@@ -729,24 +776,6 @@ function water(t) {
     pixel("#6feaff",20+5*k,-3+16*k*k,1,2);
   }
 }
-function grow(t,s) {
-  if (t<1.65) {
-    say("water","Just a drop.");
-    water(t);
-    return;
-  }
-  if (!s.animations.length) {
-    const siblings=[...s.plant.parentElement.children];
-    for (const node of siblings) {
-      const offset=Math.sign(siblings.indexOf(node)-siblings.indexOf(s.plant));
-      const bulge=node===s.plant ? {scale:"1.24 1.35",rotate:"-3deg"} : {translate:offset*16+"px 6px"};
-      s.animations.push(node.animate([{},bulge,{...bulge,offset:.72},{}],{duration:2600,easing:"ease-in-out"}));
-    }
-    say("big","Oh. That’s a lot of button.","surprised");
-  }
-  burst(18,7,t-1.65,["#ffd56b","#80f0ac"]);
-  if(t>4.3) endStory();
-}
 function drive(t,s) {
   const ink="#15112a";
   if (t<.85) {
@@ -796,41 +825,4 @@ function drive(t,s) {
     pixel("#ffeac7",-20-puff*9,7-puff*3,2,2);
   }
   art.restore();
-}
-function hero(t,s) {
-  if (t<1) {
-    say("cape","Scarf? Cape. Watch.");
-    burst(0,0,t,["#ffcc5a","#ff7498"]);
-    return;
-  }
-  const k=clamp((t-1)/4.4,0,1);
-  if (footing) useFooting(null);
-  hint.hidden=true;
-  pose="glide";
-  scarfLoose=true;
-  const edge=s.dir>0 ? innerWidth-s.width-96 : 96;
-  x=s.left+(edge-s.left)*k;
-  y=s.top-Math.sin(k*Math.PI)*Math.min(175,s.top-34);
-  for(let i=0;i<17;i++) {
-    const wave=Math.sin(i*.45+t*9)*i*.12;
-    pixel(scarfDye[0],-4-i,1+wave,1,2+i*.4);
-    pixel(scarfDye[1],-4-i,1+wave,1,2);
-  }
-  const target=31;
-  if (t<3.1) {
-    pixel("#382750",target-4,-8,9,8);
-    pixel("#9f84c7",target-3,-7,6,5);
-    pixel("#69598e",target,-6,2,2);
-  }
-  if (t>2.55 && t<3.2) {
-    for(const eye of [1,5]) {
-      for(let i=eye;i<target;i++) {
-        const beamY = -4+(eye===1 ? -1 : 1)*(i-eye)/9;
-        pixel("#ff3a4b",i,beamY,1,2);
-        pixel("#fff8ae",i,beamY);
-      }
-    }
-  }
-  if(t>3.1) burst(target,-4,t-3.1,["#ffca54","#f699ff","#fff5b1"],24);
-  if (k===1) {body.land(160);endStory();}
 }

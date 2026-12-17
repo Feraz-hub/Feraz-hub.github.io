@@ -71,6 +71,7 @@
   position:fixed;
   inset:0 auto auto 0;
   width:clamp(79px,8.4vw,144px);
+  transform-origin:center bottom;
   aspect-ratio:22/23;
   z-index:12;
   pointer-events:none;
@@ -82,6 +83,7 @@
   width:200%;
   max-width:none;
   top:-26.087%;
+  transform-origin:50% 82.86%;
   left:-50%;
   image-rendering:pixelated;
 }
@@ -106,8 +108,6 @@
 #hint:after {content:"";position:absolute;bottom:-9px;left:45%;border:5px solid transparent;border-top-color:#fff3d6}
 @media(max-width:800px){
 
-
-
   .hero {max-width:none;margin:0;min-height:680px;padding:36px 6% 0;align-items:flex-start}
   .hero:before {background-size:920px 410px;background-position:85% bottom;background-repeat:no-repeat}
   .hero:after {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#251943 0%,#352054 40%,transparent 62%)}
@@ -118,12 +118,8 @@
   .hero-links a {font-size:23px}
   .hero-links .button {padding:6px 13px}
 
-
-
-
 }
 @media(max-width:540px){
-
 
   .hero:before {background-position:77% bottom}
   .hero {max-width:none;margin:0;padding-top:28px}
@@ -140,7 +136,6 @@
 #hint.below {top:calc(100% + 8px);bottom:auto}
 #hint.below:after {display:none}
 
-
 .header {gap:12px}
 .hero-copy {pointer-events:auto}
 @media(max-width:800px){
@@ -156,9 +151,6 @@
 @media(max-height:620px){
   .hero h1 {font-size:clamp(60px,10vw,86px)}
 }
-@media(prefers-reduced-motion:reduce){
-
-}
 
 .repositories {gap:22px;align-items:start}
 .repo-row:has(.demo-preview) {display:grid;gap:12px;background:#fff9eb;padding:12px;border:3px solid var(--ink);box-shadow:4px 4px var(--ink)}
@@ -172,7 +164,6 @@
 [data-sky="Snow"] .rain {background:radial-gradient(circle at 8px 8px,white 2px,transparent 3px) 0 0/28px 39px;animation-duration:3s}
 @keyframes rain {to{background-position:-28px 78px}}
 @keyframes drift {to{transform:translateX(-70px)}}
-.pip-step {position:fixed;pointer-events:none;z-index:10;width:46px;height:10px;background:#ffca65;border:2px solid #30194c;box-shadow:0 3px #c14964,0 0 14px #ffe694}
 @media(prefers-reduced-motion:reduce){.sky * {animation:none!important}.demo-preview img {transition:none}}
 
 .weather {
@@ -288,7 +279,7 @@ html.pip-braking {overflow-y:hidden;scrollbar-gutter:stable;overscroll-behavior-
   z-index:10;
   background:linear-gradient(#fff6a3 0 24%,#ffb143 24% 56%,#c15052 56% 78%,#2d1747 78%);
   clip-path:polygon(0 0,100% 0,100% 60%,98% 60%,98% 100%,2% 100%,2% 60%,0 60%);
-  animation:weave .2s ease-out;
+  animation:weave .42s ease-out;
 }
 @keyframes weave {from{scale:.1 1}}
 #pip-magic {position:fixed;inset:0;pointer-events:none;z-index:13;width:100%;height:100%;image-rendering:pixelated}
@@ -301,3 +292,51 @@ html.frosted:after {content:"";position:fixed;inset:0;pointer-events:none;box-sh
 .pip-cache:hover:before,.pip-cache:focus-visible:before {translate:0 -30px}
 .pip-missing {opacity:.86;outline:2px dashed currentColor;outline-offset:3px}
 .pip-loot {position:fixed!important;z-index:11;pointer-events:none!important;margin:0!important;display:grid;place-items:center;background:#ffcc6b;color:#261635;font:21px Jersey,monospace;border:3px solid #211334;box-shadow:3px 3px #211334;white-space:pre;text-align:center}
+
+::highlight(pip-letter) {color:transparent;text-shadow:none}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after {animation:none!important;transition:none!important}
+}
+#pip-magic.behind {z-index:11}
+@media(max-width:540px) {
+  .project-copy .project-meta {font-size:10px;line-height:1.4}
+  .section .tags span {font-size:11px}
+  .project-actions .button,.project-actions .text-button {font-size:14px;min-height:44px}
+}
+
+/* Keep the arcade controls readable at phone width. Match the scenery's
+   stepped silhouettes, with a pressed state that doesn't reflow the row. */
+.repo-heading h3 {font-size:clamp(34px,4.2vw,58px);line-height:.95}
+.repo-heading .orange {margin-left:8px}
+.repo-heading .text-link {white-space:nowrap}
+.filters {gap:9px}
+.filters .filter,.filters button[aria-pressed=true] {
+  border:2px solid #37233f;
+  border-radius:0;
+  padding:6px 12px;
+  min-height:42px;
+  font:20px/1 Jersey,monospace;
+}
+.filters .filter:not(.active) {background:#fff9eb;box-shadow:2px 3px #37233f}
+.filters .filter:hover {background:#ffdd91}
+.search-label input {font-size:16px;min-height:44px;border-bottom:2px solid var(--ink)}
+.repo-status,.eyebrow,.repo-index {font-size:12px}
+.repo-info a {font:normal 27px/1.1 Jersey,monospace;text-decoration-thickness:2px}
+.repo-info a:hover {text-decoration:underline;text-underline-offset:4px}
+.repo-badge {font-size:10px;vertical-align:3px}
+.repo-info p {font-size:14px;line-height:1.45;margin:5px 0 2px}
+.repo-row:has(.demo-preview) {height:100%;grid-template-rows:auto 1fr;gap:15px;padding:14px}
+.demo-preview span {box-shadow:2px 3px #211735}
+.demo-preview:is(:hover,:focus-visible) span {background:#fff2cb}
+.repo-row:focus-within {border-color:#90304a}
+@media(max-width:630px) {
+  .repo-heading {align-items:start;flex-direction:column;gap:12px}
+  .repo-controls {gap:16px}
+  .filters .filter,.filters button[aria-pressed=true] {font-size:19px;min-height:44px;padding:6px 10px}
+  .repo-row:has(.demo-preview) {padding:10px}
+  .repo-info p {font-size:14px}
+  .search-label,.search-label input {width:100%}
+  .demo-preview span {font-size:20px}
+  .section .eyebrow {font-size:11px}
+  .hero-description {max-width:370px;text-wrap:pretty}
+}
