@@ -34,7 +34,7 @@ function pickLanding(s) {
   );
   const fresh = edges.filter(edge => edge.node!==previousLanding);
   const surface = pick(fresh.length ? fresh : edges) ||
-    makeStep(innerWidth*(.22+Math.random()*.56),innerHeight*(.58+Math.random()*.3),94);
+    scarfSupport(innerWidth*(.22+Math.random()*.56),innerHeight*(.58+Math.random()*.3),94);
   const room=surface.right-surface.left-s.width;
   const slot=lastLandingX<innerWidth/2 ? .52+Math.random()*.48 : Math.random()*.48;
   const target=clamp(surface.left+room*slot,0,innerWidth-s.width);
@@ -74,7 +74,7 @@ function glideToPage(t,s) {
   body.land(impact);
   settleSurface(surface,impact);
   const button=surface.node?.closest("button,.button");
-  if (button && Math.abs(button.getBoundingClientRect().top-surface.top)<6 && !button.matches(".orb,.pip-missing") && Math.random()<.7) {
+  if (button && Math.abs(button.getBoundingClientRect().top-surface.top)<6 && !button.matches(".orb,.pip-missing") && Math.random()<.28) {
     startAntic(button,"spring");
   } else if (Math.random()<.45) {
     speak(pick(["Found a perch!", "Ten out of ten.", "Landing gear? Boots."]));

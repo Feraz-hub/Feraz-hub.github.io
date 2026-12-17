@@ -36,9 +36,10 @@ function chooseStory() {
   }
   return stories.pop();
 }
-function startStory(kind=chooseStory(), mishap=Math.random()<.78) {
+function startStory(kind=chooseStory(), mishap=Math.random()<.78, focus=null) {
   if (busy() || gallery.open) return;
-  if (["grow","garden","stairs","invasion","hero"].includes(kind)) setSmall(true);
+  const special=kind==="carpet" || kind==="developer" || kind==="project" || vignettes.includes(kind) || weaves.includes(kind);
+  if (special || ["grow","garden","stairs","invasion","hero"].includes(kind)) setSmall(true);
   const plant = (kind==="grow" || kind==="garden") && gardenSpot();
   if (plant) kind="grow";
   else if (kind==="grow") kind="garden";
@@ -53,32 +54,47 @@ function startStory(kind=chooseStory(), mishap=Math.random()<.78) {
   home=false;
 
   const width=player.offsetWidth, height=player.offsetHeight;
-  const dir = plant ? plant.dir : x+width/2<innerWidth/2 ? 1 : -1;
+  const box=focus?.getBoundingClientRect();
+  let dir = plant ? plant.dir : box ? (box.left+box.width/2>innerWidth/2?1:-1) : x+width/2<innerWidth/2 ? 1 : -1;
   const walkIn=!["heist","catchWind","buttonGame"].includes(kind);
-  const left=plant ? plant.root-dir*76-width/2 : x;
-  const top=plant ? plant.bed.top-height-12 : Math.max(y,kind==="stairs" ? Math.min(235,innerHeight*.57) : 85);
+  const margin=Math.min(95,innerWidth*.22);
+  let left=plant ? plant.root-dir*76-width/2 :
+    box ? box.left+box.width/2-dir*Math.min(85,box.width*.35)-width/2 :
+    special ? clamp(x,margin,innerWidth-width-margin) : x;
+  let top=plant ? plant.bed.top-height-12 : box ? box.top-height :
+    special ? clamp(y,Math.min(185,innerHeight*.44),innerHeight-height-48) :
+    Math.max(y,kind==="stairs" ? Math.min(235,innerHeight*.57) : 85);
+  if(special && !box && !plant) {
+    const beds=ledgesInView().filter(edge=>edge.top>=Math.min(177,innerHeight*.42) &&
+      edge.top<=innerHeight-10 && edge.right>=left+width && edge.left<=left &&
+      !edge.node.matches(":focus,.orb,.pip-missing"));
+    const best=beds.sort((a,b)=>Math.abs(a.top-top-height)-Math.abs(b.top-top-height))[0];
+    if(best && (Math.abs(best.top-top-height)<120 || kind==="carpet")) top=best.top-height;
+  }
+  if(!plant && !box)dir=left+width/2<innerWidth/2?1:-1;
   sprite.canvas.style.scale = dir<0 ? "-1 1" : "1 1";
-  const full = ["frost","fire","invasion","hero","rift","stairs","grow"].includes(kind);
-  const flying = kind==="glide" || kind==="carpet" || kind==="catchWind";
+  const full = special || ["frost","fire","invasion","hero","rift","stairs","grow"].includes(kind);
+  const flying = kind==="glide" || kind==="catchWind";
   const cols = flying ? 70 : 128;
-  magicLayer.width = full ? Math.ceil(innerWidth/2) : cols;
-  magicLayer.height = full ? Math.ceil(innerHeight/2) : 80;
+  const resolution=special && !economy && innerWidth*innerHeight<1600000 ? 1 : .5;
+  magicLayer.width = full ? Math.ceil(innerWidth*resolution) : cols;
+  magicLayer.height = full ? Math.ceil(innerHeight*resolution) : 80;
   magicLayer.style.width = full ? "100%" : width*cols/22+"px";
   magicLayer.style.height = full ? "100%" : width*80/22+"px";
   magicLayer.style.transform = "none";
-  magicLayer.classList.toggle("behind",kind==="carpet" || kind==="rift");
+  magicLayer.classList.toggle("behind",kind==="carpet" || kind==="rift" || kind==="project");
   document.body.append(magicLayer);
   player.classList.add("casting");
   const dye = pick(dyes.filter(pair => pair[0]!==scarfDye[0]));
   // Keep DOM effects on the same clock as the sprite. Input-driven scenes
   // and spatial spells already supply their own timing.
-  const pace = ["catchWind","buttonGame","stairs","rift","hero","invasion","grow","frost"].includes(kind) ? 1000 : 1230;
-  story = {kind,pace,start:performance.now(),left:x,top:y,dir,width,height,mishap,dye,
-    lastCue:"",full,plant,animations:[]};
-  if (walkIn && (plant || Math.abs(top-y)>1 || y>innerHeight-height-10 || x<6 || x>innerWidth-width-6)) {
+  const pace = special || ["catchWind","buttonGame","stairs","rift","hero","invasion","grow","frost"].includes(kind) ? 1000 : 1230;
+  story = {kind,pace,resolution,start:performance.now(),left:x,top:y,dir,width,height,mishap,dye,
+    lastCue:"",full,plant,focus,box,origin:scrollY,animations:[]};
+  if (walkIn && (special || plant || Math.abs(top-y)>1 || y>innerHeight-height-10 || x<6 || x>innerWidth-width-6)) {
     story.approach=place(clamp(left,8,innerWidth-width-8),clamp(top,6,innerHeight-height-12));
   }
-  if (!route && !footing && walkIn) useFooting(makeStep(x+width/2,y+height));
+  if (!route && !footing && walkIn) useFooting(scarfSupport(x+width/2,y+height));
   pose = "cast";
   hint.hidden = true;
   expression = "calm";
@@ -97,10 +113,16 @@ function endStory() {
   if (!story) return;
   thaw();
   if (story.approach) route=null;
+  if (story.kind==="buttonGame" && story.game==="spring" && story.started) mind.mark(story.target);
+  if (story.kind==="buttonGame" && story.started) mind.remember("buttonGame",story.game);
+  if (story.kind==="rift" && story.lastCue==="sew") mind.remember("rift");
+  if (story.kind==="heist" && story.loot) mind.mark(story.button);
   magicLayer.remove();
   magicLayer.classList.remove("behind");
   player.classList.remove("casting");
   sprite.canvas.style.rotate="";
+  sprite.canvas.style.opacity="";
+  sprite.canvas.style.transform="";
   sprite.canvas.style.scale = story.dir<0 ? "-1 1" : "1 1";
   sprite.canvas.style.transformOrigin="";
   for (const effect of story.animations) effect.cancel();
@@ -116,12 +138,12 @@ function endStory() {
   expression = "calm";
   hint.hidden = true;
   vx=vy=0;
-  if (!footing) useFooting(makeStep(x+player.offsetWidth/2,y+player.offsetHeight));
+  if (!footing) useFooting(scarfSupport(x+player.offsetWidth/2,y+player.offsetHeight));
   if (x<0 || x>innerWidth-player.offsetWidth || y<0 || y>innerHeight-player.offsetHeight) place(x,y);
-  nextTrick = performance.now()+3100+Math.random()*3800;
+  nextTrick = performance.now()+8100+Math.random()*6500;
   cooldown = performance.now()+1100;
   draw();
-  schedule(650);
+  schedule(1900+Math.random()*1900);
 }
 function pixel(color,left,top,w=1,h=1) {
   art.fillStyle=color;
@@ -243,50 +265,6 @@ function fire(t,s) {
 
 // Both forms share Pip's current warp and weft. Draw into a tiny pixel grid so
 // neighboring yarns touch, even on devices with fractional display scaling.
-function weaveCarpet(t) {
-  const [warp,weft]=scarfDye;
-  const phase=(t-.8)*4.6;
-  const unfurl=easeInOut(progress(t-.8,.58))*easeInOut(progress(6-t,.54));
-  const ink="#291932",gold="#ffd170",cream="#fff1b8";
-  art.save();
-  art.translate(0,12);
-  art.rotate(story.bank || 0);
-  art.scale(.18+.82*unfurl,.3+.7*unfurl);
-  // A tilted rug with a rolled nose, two borders, a woven medallion,
-  // free tassels and a flatter patch under the rider’s weight.
-  for (let i=-28;i<=28;i++) {
-    const edge=Math.abs(i);
-    const curl=-(i>0?6:3)*(i/28)**4;
-    const ripple=Math.sin(phase+i*.23)*2.6*(edge/28)**1.4;
-    const row=Math.round(curl+ripple);
-    const skew=Math.round(i*.055);
-    const back=row-3+skew;
-    pixel(ink,i,back-1,1,11);
-    pixel("#77314b",i,back+6,1,3);
-    pixel(warp,i,back,1,7);
-    pixel(weft,i,back+1,1,4);
-    pixel(gold,i,back,1,1);
-    pixel(gold,i,back+6,1,1);
-    if (edge===22 || edge===25) pixel(gold,i,back,1,7);
-    if (edge<22) {
-      const d=Math.abs((i+35)%14-7);
-      if (d<6) {
-        const a=Math.round(d*.5);
-        pixel(warp,i,back+a,1,7-a*2);
-        pixel(gold,i,back+a);
-        pixel(gold,i,back+6-a);
-        if (d<2) pixel(cream,i,back+3);
-      }
-    }
-    if (edge===28) for(let k=0;k<4;k++) {
-      const side=Math.sign(i);
-      const tip=Math.sin(phase*1.4+k)*1.5;
-      lineBetween(i,back+k*2,i+side*4,back+k*2+tip+2,gold,1);
-      pixel(cream,i+side*4,back+k*2+tip+2,1,2);
-    }
-  }
-  art.restore();
-}
 function weaveGlider(t) {
   const [dark,light] = scarfDye;
   const tilt = Math.sin(t*3)*2;
@@ -322,18 +300,17 @@ function weaveGlider(t) {
   pixel("#fffbe8",-1,-27,2,2);
 }
 function fly(t,s) {
-  const carpet = s.kind==="carpet";
-  const travelTime = carpet ? 5.2 : 4.45;
+  const travelTime = 4.45;
   const progress = clamp((t-.8)/travelTime,0,1);
   if (t<.8) {
-    say("launch",carpet ? "Who needs a runway?" : "Wind looks good!");
+    say("launch","Wind looks good!");
     burst(0,0,1-t/.8,[scarfDye[1],"#ffe898"]);
     return;
   }
   if (progress<1) {
     if (footing) useFooting(null);
     scarfLoose=true;
-    pose=carpet ? "surf" : "glide";
+    pose="glide";
     const margin = Math.min(innerWidth*.25, s.width*1.06);
     const dest = s.dir===1 ? innerWidth-s.width-margin : margin;
     const ease = progress*progress*(3-2*progress);
@@ -349,12 +326,6 @@ function fly(t,s) {
     x=s.left+(s.destination.left-s.left)*ease;
     y=s.top+(endY-s.top)*ease-Math.sin(progress*Math.PI)*altitude;
     y+=Math.sin(progress*4*Math.PI)*14;
-    if (carpet) {
-      s.bank=Math.sin(progress*2*Math.PI)*-.11;
-      sprite.canvas.style.rotate=(s.bank*s.dir)+"rad";
-      sprite.canvas.style.transformOrigin="50% 96%";
-      vy=Math.cos(progress*4*Math.PI)*12;
-    }
     hint.hidden = true;
     return;
   }
@@ -365,12 +336,12 @@ function fly(t,s) {
       y=s.destination.top;
     }
     const bed=s.destination?.surface;
-    useFooting(bed?.node?.isConnected && s.destination.scroll===scrollY ? bed : makeStep(x+s.width/2,y+s.height));
+    useFooting(bed?.node?.isConnected && s.destination.scroll===scrollY ? bed : scarfSupport(x+s.width/2,y+s.height));
     body.land(195);
   }
   scarfLoose=false;
   pose="idle";
-  say("down",carpet ? "Five stars. Would fly again." : "Stuck the landing!");
+  say("down","Stuck the landing!");
   burst(0,9,(t-.8-travelTime)*1.4,["#fff1ab",scarfDye[1]]);
   if (t>travelTime+2.3) endStory();
 }
@@ -455,7 +426,7 @@ function slip(t,s) {
   locate();
   if(t>2.85) endStory();
 }
-const scenes = {drive,frost,fire,glide:fly,carpet:fly,garden,hatch,slip,heist,arcade:pocket,cook:pocket,sling:pocket,hook:pocket,hoops:pocket,football:pocket};
+const scenes = {drive,frost,fire,glide:fly,garden,hatch,slip,heist,arcade:pocket,cook:pocket,sling:pocket,hook:pocket,hoops:pocket,football:pocket};
 function animateStory(now) {
   const s=story;
   if (s.approach) {
@@ -469,7 +440,8 @@ function animateStory(now) {
     pose="cast";
   }
   const t=Math.max(0,now-s.start)/(s.pace || 1000);
-  const flying = s.kind==="glide" || s.kind==="carpet" || s.kind==="catchWind";
+  if(t>19 && s.kind!=="catchWind") return endStory();
+  const flying = s.kind==="glide" || s.kind==="catchWind";
   const scale=s.full ? s.width/44 : 1;
   art.setTransform(1,0,0,1,0,0);
   art.clearRect(0,0,magicLayer.width,magicLayer.height);
@@ -484,8 +456,7 @@ function animateStory(now) {
     const top=y+s.height/2-40*s.width/22;
     magicLayer.style.transform="translate3d("+left+"px,"+top+"px,0)";
     if (flying && scarfLoose) {
-      if (s.kind==="carpet") weaveCarpet(t);
-      else weaveGlider(t);
+      weaveGlider(t);
     }
     locate();
   }

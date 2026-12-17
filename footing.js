@@ -1,12 +1,20 @@
 // A surface describes a continuous horizontal span in viewport coordinates.
 const textMeasure = document.createElement("canvas").getContext("2d");
 let footing = null;
-const platform = document.createElement("div");
-platform.className = "pip-platform";
-platform.setAttribute("aria-hidden","true");
-document.body.append(platform);
-
+let edgeCache;
+function invalidateLedges() { edgeCache=null; }
+window.addEventListener("resize",invalidateLedges,{passive:true});
+document.fonts.ready.then(invalidateLedges);
+new ResizeObserver(invalidateLedges).observe(document.querySelector("main"));
 function ledgesInView() {
+  const key=[scrollY,innerWidth,innerHeight,player.offsetWidth,gallery.open].join("/");
+  if(edgeCache?.key===key && performance.now()-edgeCache.time<700)
+    return edgeCache.list.map(edge=>({...edge}));
+  const list=measureLedges();
+  edgeCache={key,time:performance.now(),list};
+  return list.map(edge=>({...edge}));
+}
+function measureLedges() {
   const surfaces = [];
   const width = player.offsetWidth;
   const height = player.offsetHeight;
@@ -17,6 +25,9 @@ function ledgesInView() {
       surfaces.push({node,left,right,top});
     }
   }
+  const grass=trail.getBoundingClientRect();
+  if (!gallery.open && grass.bottom>0 && grass.top<innerHeight)
+    add(trail,0,innerWidth,grass.bottom-(innerWidth<=800?37:grass.height*.09));
   if (gallery.open) {
     const box = gallery.getBoundingClientRect();
     add(gallery,box.left,box.right,box.top);
@@ -51,17 +62,19 @@ function ledgesInView() {
   }
   return surfaces;
 }
-function makeStep(center,top,width=player.offsetWidth+18) {
+function scarfSupport(center,top,width=player.offsetWidth+18) {
   return {left:Math.max(0,center-width/2),right:Math.min(innerWidth,center+width/2),top};
 }
 function useFooting(surface) {
-  footing = surface;
-  platform.hidden = !surface || !!surface.node;
-  if (platform.hidden) return;
-  const host = gallery.open ? gallery : document.body;
-  if (platform.parentElement!==host) host.append(platform);
-  platform.style.width = (surface.right-surface.left)+"px";
-  platform.style.transform = `translate3d(${surface.left}px,${surface.top}px,0)`;
+  footing=surface;
+}
+// Prefer a real ledge when a scene asks to perch close to one.
+function nearbyLedge(left,feet,width,tolerance=10) {
+  if(footing?.node && Math.abs(footing.top-feet)<1 && left>=footing.left && left+width<=footing.right)
+    return footing;
+  return ledgesInView().filter(edge=>left>=edge.left-1 && left+width<=edge.right+1 &&
+    Math.abs(edge.top-feet)<=tolerance && !edge.node.matches(":focus,.orb"))
+    .sort((a,b)=>Math.abs(a.top-feet)-Math.abs(b.top-feet))[0];
 }
 function chooseLanding(left,top,requested) {
   const width = player.offsetWidth;
@@ -69,10 +82,10 @@ function chooseLanding(left,top,requested) {
   if (requested) return requested;
   if (footing && Math.abs(footing.top-feet)<1 && left>=footing.left && left+width<=footing.right) return footing;
   if (Math.abs(y-top)<1) {
-    // Grow a bridge under a horizontal chase before the first running step.
+    // Track horizontal travel. The scarf supports his boots away from real edges.
     return {left:Math.max(0,Math.min(x,left)-6),right:Math.max(x,left)+width+6,top:feet};
   }
-  return makeStep(left+width/2,feet);
+  return scarfSupport(left+width/2,feet);
 }
 function goToLedge(surface,finish="idle") {
   const width = player.offsetWidth;
@@ -81,8 +94,10 @@ function goToLedge(surface,finish="idle") {
 }
 function followSurface(delta) {
   if (route) {
-    route.startY -= delta;
-    route.surface.top -= delta;
+    route.offset-=delta;
+    const surfaces=new Set(route.legs.map(leg=>leg.b.surface));
+    if(footing) surfaces.add(footing);
+    for(const edge of surfaces) edge.top-=delta;
   } else if (footing) {
     footing.top -= delta;
   }
@@ -94,7 +109,7 @@ function followSurface(delta) {
 // Flex the supporting word or border without changing document flow.
 function settleSurface(surface,impact) {
   const node = surface?.node;
-  if (!node || reduced.matches || !node.isConnected || node===gallery || impact<28) return;
+  if (!node || reduced.matches || !node.isConnected || node===gallery || node===trail || impact<28) return;
   const box = node.getBoundingClientRect();
   const center = x+player.offsetWidth/2;
   const side = center<box.left+box.width/2 ? -1 : 1;

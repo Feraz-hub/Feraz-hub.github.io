@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#17122c">
+  <title>How Pip works · Feranmi Adenaya</title>
+  <link rel="icon" href="assets/favicon.svg">
+  <style>
+    @font-face {font-family:Jersey;src:url(assets/jersey.ttf);font-display:swap}
+    * {box-sizing:border-box}
+    body {margin:0;background:#17122c;color:#fff0cd;font:17px/1.6 Arial,sans-serif}
+    main,header,footer {width:min(910px,88vw);margin:auto}
+    header,footer {display:flex;align-items:center;justify-content:space-between;gap:16px;padding:24px 0;font:21px Jersey,monospace}
+    a {color:#ffcb6c;text-underline-offset:4px}
+    h1,h2,p {margin:0}
+    h1,h2 {font:normal clamp(58px,10vw,108px)/.9 Jersey,monospace}
+    h1 {text-shadow:0 5px #9e3556;padding:42px 0 24px}
+    h2 {font-size:clamp(34px,5vw,54px);color:#ffcc7a;margin-bottom:12px}
+    p {max-width:63ch}
+    figure {margin:36px 0 44px}
+    canvas {display:block;width:100%;background:#392353 url(assets/dusk.png) center bottom/cover;image-rendering:pixelated;border:3px solid #ffbc62}
+    figcaption {margin-top:12px;color:#ffc995;font:19px Jersey,monospace}
+    article {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:36px;padding-bottom:52px;border-bottom:1px solid #665072}
+    code {color:#83edd6}
+    footer {flex-wrap:wrap}
+  </style>
+</head>
+<body>
+  <header><a href="./">← Back to the portfolio</a><span>Feranmi Adenaya</span></header>
+  <main>
+    <h1>How Pip works</h1>
+    <p>Pip sees the top of a word as a place to land. To get there, he needs the same information a browser uses to put that word on your screen.</p>
+    <figure>
+      <canvas width="528" height="164" aria-label="Five poses from Pip’s jump, from a crouch through the landing"></canvas>
+      <figcaption>One jump, five moments. Watch the scarf trail behind his shoulders.</figcaption>
+    </figure>
+    <article>
+      <section><h2>01 / Find a route</h2><p>A browser <code>Range</code> gives each visible word a rectangle. Pip measures the ink above the baseline and adds card borders to his list of ledges. He compares routes and usually favours a few short hops over a big leap.</p></section>
+      <section><h2>02 / Follow the cloth</h2><p>Nine points follow his shoulder. Each remembers where it was a moment ago. Gravity pulls down, wind pulls sideways and repeated distance checks keep adjacent points together. When Pip brakes, the scarf keeps moving.</p></section>
+      <section><h2>03 / Make a decision</h2><p>Time of day, recent tricks and nearby projects all affect what happens next. A failed rocket launch can leave Pip with a repair job. A scarf with a mind of its own can grow into a dragon.</p></section>
+      <section><h2>04 / Catch a bug</h2><p>Pip’s little editor chooses from a set of temporary visual changes. If a beetle escapes, each shot travels from the pistol to where the beetle will be when the round arrives. Leave the scene and the page restores itself.</p></section>
+    </article>
+  </main>
+  <footer><a href="./#arcade">Explore the project arcade ↗</a><a href="https://github.com/Feraz-hub/Feraz-hub.github.io">Read the source ↗</a></footer>
+  <script src="pip-body.js?v=11"></script>
+  <script>
+    const sheet=document.querySelector("canvas").getContext("2d");
+    const frame=document.createElement("canvas");
+    frame.width=88;frame.height=70;
+    const ctx=frame.getContext("2d"), actor=createPipBody(ctx);
+    const poses=[["crouch",0,0,81],["jump",76,-85,45],["jump",95,0,4],["jump",70,93,46],["idle",0,0,81]];
+    sheet.imageSmoothingEnabled=false;
+    poses.forEach(([pose,vx,vy,y],i)=>{
+      const state={pose,vx,vy,direction:1,look:[32,vy],breeze:0,expression:"calm",scarfDye:["#c62c42","#ff7334"]};
+      if(i===4)actor.land(122);
+      for(let n=0;n<(i===4?8:22);n++)actor.step(1/90,state);
+      actor.paint(state);
+      sheet.drawImage(frame,7+i*105,y);
+    });
+  </script>
+</body>
+</html>

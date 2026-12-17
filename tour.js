@@ -52,10 +52,10 @@ function nextStop() {
     }
     pose="idle";
     const edge=ledgesInView().find(item => item.node===node);
-    useFooting(edge && Math.abs(edge.top-y-player.offsetHeight)<2 && x+player.offsetWidth<=edge.right ? edge : makeStep(x+player.offsetWidth/2,y+player.offsetHeight));
+    useFooting(edge && Math.abs(edge.top-y-player.offsetHeight)<2 && x+player.offsetWidth<=edge.right ? edge : scarfSupport(x+player.offsetWidth/2,y+player.offsetHeight));
     speak(words);
     clearTimeout(silence);
-    tourTimer=setTimeout(nextStop,6250);
+    tourTimer=setTimeout(nextStop,7900);
   }
   tourFrame=requestAnimationFrame(travel);
 }
@@ -81,4 +81,4 @@ for(const event of ["pointerdown","pointermove","touchstart","wheel","keydown","
 reduced.addEventListener("change",stopTour);
 dock();
 resume();
-if (!location.hash && scrollY<5 && !reduced.matches) tourTimer=setTimeout(beginTour,24000);
+if (!location.hash && scrollY<5 && !reduced.matches) tourTimer=setTimeout(beginTour,75000);

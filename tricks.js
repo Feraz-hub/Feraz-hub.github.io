@@ -2,7 +2,7 @@
 const effects = new Set();
 const props = new Set();
 let idleSince = performance.now();
-let nextFall = 30000;
+let nextFall = 95000;
 let deck = [];
 let fallen = false;
 let nextStory = true;
@@ -27,7 +27,7 @@ function wake(event) {
   stuntUntil = 0;
   fallen = false;
   idleSince = performance.now();
-  nextFall = 30000;
+  nextFall = 95000;
   if (props.size || effects.size || trickTimer) {
     resetStage();
     trickTimer = null;
@@ -66,7 +66,7 @@ function visible(selector) {
   });
 }
 function supportInPlace() {
-  if (footing?.node) useFooting(makeStep(x+player.offsetWidth/2,y+player.offsetHeight));
+  if (footing?.node) useFooting(scarfSupport(x+player.offsetWidth/2,y+player.offsetHeight));
 }
 function tumble() {
   const blocks = visible("h1,h2,h3,p,.eyebrow,.repo-info a,.project-meta,.hero-links a,nav a,button:not(#player),.skill-row span,li,.text-link,.wordmark");
@@ -164,7 +164,7 @@ function performTrick() {
   if (pose === "hang" || document.getSelection().toString()) return false;
   if (fallen && performance.now()-idleSince < 40000) return false;
   fallen = false;
-  if (visible(".orb").length && performance.now() > eclipseReady) {
+  if (visible(".orb").length && performance.now() > eclipseReady && !pendingWeather) {
     eclipse();
     return true;
   }
@@ -176,7 +176,8 @@ function performTrick() {
     tumble();
     return true;
   }
-  if (Math.random()<.29 && playNearby()) return true;
+  if (mind.decide()) return true;
+  if (Math.random()<.36 && playNearby()) return true;
   if (nextStory) {
     nextStory = false;
     startStory();
@@ -383,7 +384,7 @@ window.addEventListener("scroll", () => {
   const now = performance.now();
   const delta = scrollY-previousY;
   previousY = scrollY;
-  if (!delta || ride || touring || gallery.open || reduced.matches || document.hidden) return;
+  if (!delta || ride || touring || gallery.open || document.querySelector("#atlas[open]") || reduced.matches || document.hidden) return;
   if (story?.kind==="catchWind") return catchWind(delta);
   if (story?.kind==="buttonGame") return;
   if (eclipseController || performing() || performanceEffect) {
@@ -477,7 +478,7 @@ for (const type of ["pointerdown","keydown","scroll","pip-layout","visibilitycha
 }
 
 function signalGlitch() {
-  if (document.hidden || touring || reduced.matches || gallery.open || fallen || eclipseController || performing() ||
+  if (document.hidden || touring || reduced.matches || gallery.open || document.querySelector("#atlas[open]") || fallen || eclipseController || performing() ||
       player.classList.contains("outdoors") || document.activeElement.matches("input,textarea,select") ||
       getSelection().toString()) return;
   const targets = visible("main h1,main h2,main h3,.eyebrow,.repo-info a,.intro-line,.skill-row h3");
@@ -499,6 +500,6 @@ function scheduleGlitch() {
   setTimeout(() => {
     signalGlitch();
     scheduleGlitch();
-  },14000+Math.random()*23000);
+  },42000+Math.random()*35000);
 }
 scheduleGlitch();

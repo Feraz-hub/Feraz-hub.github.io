@@ -47,18 +47,19 @@ let breeze = 0;
 let timer, arrival, silence, scrollTimer;
 let route = null;
 let line = 0;
-let nextTrick = performance.now() + 4100;
+let nextTrick = performance.now() + 6800;
 const clamp = (n, min, max) => Math.max(min, Math.min(n, max));
 document.body.append(player);
 
 function state() {
-  return {vx,vy,pose,expression,scarfLoose,scarfDye,grip,breeze,still:reduced.matches,
+  const suspended=footing && !footing.node && !player.classList.contains("outdoors") && !scarfLoose && !["jump","cling","glide","hang","drive"].includes(pose);
+  return {vx,vy,pose,expression,look:lookDirection(),suspended,scarfLoose,scarfDye,grip,breeze,still:reduced.matches,
     direction: sprite.canvas.style.scale.startsWith("-") ? -1 : 1};
 }
 let lastPose;
 function draw() {
   if (lastPose !== pose) {
-    player.style.setProperty("--contact", ["jump","sit","hang","glide","surf"].includes(pose) ? "0" : "1");
+    player.style.setProperty("--contact", ["jump","sit","hang","cling","glide","surf"].includes(pose) ? "0" : "1");
     lastPose = pose;
   }
   body.paint(state());
@@ -89,83 +90,9 @@ function locate() {
   positionBubble();
 }
 
-// Separate the ground approach from a ballistic flight. Exact arrival times also
-// let the stairs, weather and scarf scenes coordinate with the same movement.
-function place(left, top, instant=false, finish="idle", leap=false, requested=null) {
-  const width = player.offsetWidth;
-  // Anchor links can leave the previous ledge many screens away. Re-enter
-  // through the same edge instead of jumping from an invisible distant point.
-  if (!instant) y=clamp(y,-player.offsetHeight-6,innerHeight+6);
-  const endX = clamp(left,4,innerWidth-width-4);
-  const endY = clamp(top,0,innerHeight-player.offsetHeight-5);
-  const surface = chooseLanding(endX,endY,requested);
-  const dx = endX-x, dy = endY-y;
-  if (Math.abs(dx)>1) sprite.canvas.style.scale = dx<0 ? "-1 1" : "1 1";
-  if (instant || reduced.matches || (Math.hypot(dx,dy)<2 && !leap)) {
-    route = null;
-    x=endX;
-    y=endY;
-    vx=vy=0;
-    useFooting(surface);
-    pose=finish;
-    locate();
-    draw();
-    return 0;
-  }
-  const run = Math.abs(dx)>160;
-  const shared = Math.abs(dy)<1 && x>=surface.left && x+width<=surface.right;
-  const airborne = leap || !shared;
-  if (airborne) useFooting(null);
-  else useFooting(surface);
-  const speed = (run ? 208 : 116)*clamp(width/60,.9,1.5);
-  const gravity = 1280;
-  const rise = Math.min(Math.max(0,Math.min(y,endY)-4),clamp(width*.85,26,95));
-  const up = Math.sqrt(2*(rise+Math.max(0,-dy))/gravity);
-  const down = Math.sqrt(2*(rise+Math.max(0,dy))/gravity);
-  const flight = airborne ? up+down : 0;
-  const duration = Math.max(flight,clamp(Math.abs(dx)/speed,.48,airborne ? 2.05 : 4.6),
-    Math.hypot(dx,dy)/(airborne ? 490 : 300));
-  // Take off immediately when leaving a high perch instead of running across open air.
-  const airTime = airborne ? duration : 0;
-  const gravityScale = airTime ? flight/airTime : 1;
-  route = {surface,start:performance.now(),startX:x,startY:y,dx,dy,run,finish,
-    duration,gravity: gravity*gravityScale**2,up: up/Math.max(gravityScale,.001),flight:airTime,scale:22/width};
-  return Math.ceil(duration*1000);
-}
-function advance(now) {
-  if (!route) return;
-  const r = route;
-  const elapsed = clamp((now-r.start)/1000,0,r.duration);
-  const t = elapsed/r.duration;
-  const flightTime = elapsed-(r.duration-r.flight);
-  const airborne = r.flight>0 && flightTime>=0;
-  // Smooth acceleration and braking keep the feet planted at both ends.
-  x = r.startX + r.dx*t*t*(3-2*t);
-  vx = r.dx*6*t*(1-t)*r.scale/r.duration;
-  if (airborne) {
-    y = r.startY + r.gravity*flightTime*(flightTime/2-r.up);
-    vy = r.gravity*(flightTime-r.up)*r.scale;
-    pose = "jump";
-  } else {
-    vy = 0;
-    pose = r.run ? "run" : "walk";
-  }
-  if (t>=1) {
-    if (airborne) {
-      body.land(vy);
-      settleSurface(r.surface,Math.abs(vy));
-    }
-    useFooting(r.surface);
-    pose=r.finish;
-    x=r.startX+r.dx;
-    y=r.startY+r.dy;
-    route=null;
-    vx=vy=0;
-  }
-  locate();
-}
+let pressure=0, economy=false;
 let lastTick = 0;
-let animation;
+let animation, physicsDebt=0;
 function tick(now) {
   // Some mobile WebViews update the media query before the change event.
   if (reduced.matches) {
@@ -180,17 +107,24 @@ function tick(now) {
   }
   animation = requestAnimationFrame(tick);
   const delta = now-lastTick;
-  // Spend frames on movement. Idle breathing only needs twelve samples a second.
-  const moving = story || route || pose==="hang" || performing() || breeze;
-  if (delta < (moving ? 1000/60-1 : 1000/15-1)) return;
+  // Spend frames on movement, use a lower cadence for quiet breathing.
+  const moving = story || route || pose==="hang" || performing() || breeze || touring;
+  if (moving && delta>48 && delta<240) pressure=Math.min(45,pressure+3);
+  else if (delta<40) pressure=Math.max(0,pressure-.2);
+  if (pressure>27) economy=true;
+  if (pressure<4) economy=false;
+  if (delta < (moving ? 1000/(economy?30:60)-1 : 1000/15-1)) return;
   lastTick = now;
   if (story) animateStory(now);
   else if (pose==="hang") rideRail(now);
   else advance(now);
-  const dt = Math.min(.085,delta/1000);
-  const steps = Math.ceil(dt*60);
-  const current = state();
-  for (let i=0;i<steps;i++) body.step(dt/steps,current);
+  // Fixed simulation steps keep cloth and feet consistent at 30, 60 or 120 Hz.
+  physicsDebt+=Math.min(.1,delta/1000);
+  const current=state();
+  while(physicsDebt>=1/90) {
+    body.step(1/90,current);
+    physicsDebt-=1/90;
+  }
   draw();
 }
 function resume() {
@@ -242,10 +176,10 @@ function visit(node, message) {
 let lastPerch;
 let patrols = 0;
 function busy() {
-  return document.hidden || reduced.matches || touring || story || pose==="hang" ||
+  return document.hidden || reduced.matches || document.querySelector("#atlas[open]") || touring || story || pose==="hang" ||
     player.classList.contains("outdoors") || document.body.classList.contains("eclipse");
 }
-function schedule(delay=290) {
+function schedule(delay=1050) {
   clearTimeout(timer);
   if (busy()) return;
   const remaining = route ? route.start+route.duration*1000-performance.now() : 0;
@@ -254,6 +188,7 @@ function schedule(delay=290) {
 function explore() {
   if (busy()) return;
   if (route) return schedule();
+  if (performance.now()-lastInput<290) return schedule(350);
   if (y+player.offsetHeight<0 || y>innerHeight) {
     if (performance.now()<lastInput+300) return schedule(330);
     dock();
@@ -268,16 +203,16 @@ function explore() {
   }
   const now = performance.now();
   if (y<innerHeight*.24 && now>cooldown && !performing() && !fallen &&
-      performance.now()-lastInput>900 && Math.random()<.31) {
+      performance.now()-lastInput>900 && Math.random()<.13) {
     startRide(now,true);
     return;
   }
   const reading = document.activeElement.matches("input,textarea,select,iframe");
   if (!reading && now>=nextTrick) {
-    nextTrick = now + 4900 + Math.random()*4100;
+    nextTrick = now + 11200 + Math.random()*6500;
     if (performTrick()) {
       if (!story && !fallen) stuntUntil = performance.now()+3380;
-      schedule(3540);
+      schedule(5050);
       return;
     }
   }
@@ -286,13 +221,13 @@ function explore() {
   const hero = trail.getBoundingClientRect();
   const onTrail = hero.top>=-10 && hero.bottom<=innerHeight+30;
   home = onTrail;
-  setSmall(!onTrail || patrols%3===0);
+  setSmall(!onTrail || (patrols>2 && patrols%7!==0));
   const width = player.offsetWidth;
   const edges = ledgesInView();
   const choices = edges.filter(edge => edge.node!==lastPerch && !edge.node.matches(":focus"));
   if (onTrail && !player.classList.contains("small")) {
     const ground = hero.bottom - (innerWidth<=800 ? 37 : hero.height*.09);
-    const bridge = {left:innerWidth>800 ? innerWidth*.44 : 12,right:innerWidth-15,top:ground};
+    const bridge = {node:trail,left:innerWidth>800 ? innerWidth*.44 : 12,right:innerWidth-15,top:ground};
     goToLedge(bridge);
   } else if (choices.length && !reading && !fallen) {
     const edge = choices[Math.floor(Math.random()*choices.length)];
@@ -306,7 +241,7 @@ function explore() {
     const left = x>innerWidth/2 ? 12 : innerWidth-width-12;
     place(left,innerHeight-player.offsetHeight-14);
   }
-  schedule(route?.finish==="sit" ? 1450 : 320+Math.random()*430);
+  schedule(route?.finish==="sit" ? 3500+Math.random()*2000 : 1600+Math.random()*1900);
 }
 function dock() {
   if (gallery.open || pose==="hang" || document.body.classList.contains("eclipse")) return;
@@ -316,7 +251,7 @@ function dock() {
   const instant = !lastTick || reduced.matches;
   if (home) {
     const ground = innerWidth<=800 ? 37 : rect.height*.09;
-    place(innerWidth*.72-player.offsetWidth/2,rect.bottom-ground-player.offsetHeight,instant);
+    place(innerWidth*.72-player.offsetWidth/2,rect.bottom-ground-player.offsetHeight,instant,"idle",false,{node:trail,left:0,right:innerWidth,top:rect.bottom-ground});
   } else place(clamp(x,5,innerWidth-52),innerHeight-58,instant);
 }
 function react(node) {
@@ -332,7 +267,11 @@ function react(node) {
   if (node.matches("[href*='github.com']")) message ||= "Pack a spare branch.";
   if (node.matches("[href^='mailto']")) message = "Postcard time!";
   if (node.matches("[href^='#']")) message = "Race you there!";
-  if (node.closest("#attendance-form") && node.matches("button")) message = "Roll call! Check the plan.";
+  if (node.closest("#attendance-form") && node.matches("button")) {
+    const plan=document.querySelector("#attendance-result strong")?.textContent||"";
+    message=plan.startsWith("You can miss ") && !plan.includes("miss 0 ") ? "A free day! Pack a picnic." : "Every class counts.";
+    if(message.startsWith("A free"))mind.queue("supper","I brought the picnic.");
+  }
   message = node.dataset.pip || message;
   if (node.closest("#locations")) message = "I’ll pack for the trip!";
   if (node.closest(".weather-search")) message = "Checking the clouds!";
@@ -344,7 +283,7 @@ function react(node) {
 }
 document.addEventListener("click", event => {
   const node = event.target.closest(controls);
-  if (node?.matches(".orb")) return;
+  if (node?.matches(".orb,#map-open,.thread") || event.target.closest("#atlas") || document.querySelector("#atlas[open]")) return;
   if (node && !reduced.matches && !node.matches("input")) {
     node.animate([{scale:"1"},{scale:".93",offset:.35},{scale:"1.035",offset:.75},{scale:"1"}],{duration:295});
   }
@@ -357,8 +296,7 @@ document.addEventListener("click", event => {
     const width = player.offsetWidth;
     const nearPip = Math.hypot(event.clientX-x-width/2,event.clientY-y-width/2)<width*.75;
     if (nearPip) speak(lines[line++ % lines.length]);
-    place(event.clientX-width/2,event.clientY-player.offsetHeight,false,"idle",true);
-    schedule(180);
+    lookAt(event.clientX,event.clientY);
   }
 });
 document.addEventListener("focusin", event => {
@@ -369,7 +307,10 @@ document.addEventListener("focusin", event => {
 });
 document.addEventListener("change", event => {
   if (!event.target.matches("input")) return;
-  if (event.target.type === "color") speak(document.querySelector("#contrast-result strong").textContent + "!");
+  if (event.target.type === "color") {
+    scarfDye=[document.querySelector("#text-color").value,document.querySelector("#bg-color").value];
+    speak("New threads! "+document.querySelector("#contrast-result strong").textContent);
+  }
   else if (event.target.id === "repo-search") speak(document.querySelectorAll(".repo-row").length + " finds!");
   else speak("Got it. Next number?");
 });

@@ -33,7 +33,11 @@ A responsive, buildless portfolio featuring Zentor, Blender studies, all public 
 
 ## Preview
 
-With Node.js installed, run `node scripts/serve.cjs` and open http://127.0.0.1:4173.
+With Node.js installed, run `node scripts/serve.cjs` and open [the portfolio preview](http://127.0.0.1:4174/). Set the PORT environment variable to use another port.
+
+The preview reads the current working directory on every request. Reload the browser after edits. The artwork, character engine, quest map and repository snapshot are local. Weather and external demos require a connection.
+
+Pip uses a fixed physics step in `trail.js`, path planning in `movement.js` and measured surfaces in `footing.js`. The autonomous scheduler lives in `mind.js`. Saved progress is stored locally under `pip.world.1`. For a visual walkthrough, open [How Pip works](./pip.html).
 
 ## Hosting
 

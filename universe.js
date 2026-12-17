@@ -21,7 +21,8 @@ function sparksAt(cx,cy,radius,age,colors) {
   art.restore();
 }
 function sceneSpace() {
-  art.setTransform(.5,0,0,.5,0,0);
+  const r=story.resolution || .5;
+  art.setTransform(r,0,0,r,0,0);
 }
 function borrowLetter(s) {
   const options=visible("main h1,main h2,main h3,.repo-info a,.intro-line,.eyebrow,.project-subtitle");
@@ -180,41 +181,23 @@ function invasion(t,s) {
   else if (t<5.35) {
     hint.hidden=true;
     expression="calm";
-    if (!airborne) pose="cast";
-    const charge=progress(t-2.45,1.47);
-    const strength=progress(t-3.94,.17)*(1-progress(t-4.47,.26));
-    const tint=airborne?"#ff4059":"#17cffa";
-    const ax=cx+s.dir*7*u,ay=cy-1.3*u;
     if (!airborne) {
-      art.save();
-      art.translate(ax,ay);
-      art.scale(s.dir*u,u);
-      art.rotate(Math.atan2(my-ay,Math.abs(mx-ax)));
-      art.translate(-recoil*2,0);
-      const appear=progress(t-2.4,.5);
-      art.scale(appear,appear);
-      pixel("#17132f",-1,-3,13,6);
-      pixel("#17132f",1,2,3,4);
-      pixel("#397190",0,-2,10,4);
-      pixel("#a8e7ec",0,-2,8);
-      pixel("#ffae4a",1,0,4,2);
-      pixel("#181330",9,-4,3,8);
-      pixel("#53e2ff",10,-3,1,6);
-      art.restore();
+      // The pistol fires individual brass rounds. Only superhero eyes emit beams.
+      fireRounds(t-2.4,s,age=>[attackX,clamp(cy-30+Math.sin((age+2.4)*4)*8,48,innerHeight-50)],3,.55);
+    } else {
+      const charge=progress(t-2.45,1.47);
+      const strength=progress(t-3.94,.17)*(1-progress(t-4.47,.26));
+      const tint="#ff4059";
+      for (const source of [1.5,5.5]) {
+        const ox=cx+s.dir*source*u, oy=cy-3.7*u;
+        const radius=charge*(1-progress(t-4.45,.43));
+        pixel(tint,ox-5*radius,oy-5*radius,10*radius,10*radius);
+        pixel("#fffadc",ox-2*radius,oy-2*radius,4*radius,4*radius);
+        if(charge<1) sparksAt(ox,oy,35,1-charge,[tint,"#fff0b4"]);
+        beam(ox,oy,mx,my,strength,tint);
+      }
+      sparksAt(mx,my,54,(t-4.13)/1.05,[tint,"#ffdc74","#ffffff"]);
     }
-    const angle=Math.atan2(my-ay,mx-ax);
-    const muzzleX=ax+Math.cos(angle)*(12-recoil*2)*u;
-    const muzzleY=ay+Math.sin(angle)*(12-recoil*2)*u;
-    for (const source of airborne ? [1.5,5.5] : [0]) {
-      const ox=airborne ? cx+s.dir*source*u : muzzleX;
-      const oy=airborne ? cy-3.7*u : muzzleY;
-      const radius=charge*(1-progress(t-4.45,.43));
-      pixel(tint,ox-5*radius,oy-5*radius,10*radius,10*radius);
-      pixel("#fffadc",ox-2*radius,oy-2*radius,4*radius,4*radius);
-      if (charge<1) sparksAt(ox,oy,35,1-charge,[tint,"#fff0b4"]);
-      beam(ox,oy,mx,my,strength,tint);
-    }
-    sparksAt(mx,my,54,(t-4.13)/1.05,[tint,"#ffdc74","#ffffff"]);
   } else {
     say("safe",pick(["Back to your sentence.","Good as new. Mostly.","No more biting."]));
     if (!airborne) pose="idle";
@@ -283,7 +266,7 @@ function weaveStairs(t,s) {
     body.land(102);
   }
   if (t>7.2) {
-    useFooting(makeStep(x+w/2,y+h,w*1.12));
+    useFooting(scarfSupport(x+w/2,y+h,w*1.12));
     endStory();
   }
 }
@@ -348,6 +331,13 @@ function rift(t,s) {
     art.beginPath();
     art.ellipse(0,0,33,7,0,0,Math.PI*2);
     art.stroke();
+    const open=Math.sin(Math.PI*progress(t-2.9,1.95));
+    if(open>0) {
+      art.rotate(.46);art.translate(0,-66);art.scale(1,open);
+      art.fillStyle="#fff0ac";art.beginPath();art.ellipse(0,0,22,11,0,0,Math.PI*2);art.fill();
+      pixel("#13102d",Math.sin(t*5)*6-6,-10,12,19);
+      pixel("#aaf5ff",Math.sin(t*5)*6-4,-7,4,4);
+    }
     art.restore();
     for(let i=0;i<18;i++) {
       const k=(i/18+t*.36)%1;

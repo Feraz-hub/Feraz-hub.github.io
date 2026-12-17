@@ -1,0 +1,60 @@
+/* Scenery is separate from the text so changing the time never dims a label. */
+.hero::before {transform:translateY(var(--sky-offset,0));transition:filter 1.4s}
+.hero[data-light=night]::before {filter:brightness(.51) hue-rotate(-54deg) saturate(.84)}
+.hero[data-light=dawn]::before {filter:hue-rotate(13deg) brightness(1.08)}
+.hero[data-light=day]::before {filter:brightness(1.06) saturate(1.05)}
+#wildlife {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated;transform:translateY(var(--sky-offset,0))}
+.skyline {display:block;width:100%;height:clamp(76px,13vw,206px);image-rendering:pixelated;object-fit:cover}
+.header nav {align-items:center}
+#map-open {color:#ffce7b;background:none;border:0;display:inline-flex;align-items:center;gap:6px;padding:8px 0;line-height:1}
+#map-open:hover {color:#fff1c7}
+#atlas {padding:24px;width:min(490px,94vw);color:#ffedc7;background:#201631;border:3px solid #ffcb7d;box-shadow:6px 6px #130e21;overscroll-behavior:contain}
+#atlas::backdrop {background:#100c20b8}
+#atlas h2,#atlas h3 {font:400 41px/.95 Jersey,monospace;letter-spacing:0}
+#atlas h3 {font-size:29px;margin:21px 0 6px;color:#ffd17b}
+#atlas p {font-size:15px;line-height:1.5;color:#fff0d9}
+#atlas canvas {display:block;width:100%;image-rendering:pixelated;margin:18px 0 10px}
+#atlas form {position:absolute;right:18px;top:15px}
+#atlas nav {display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+#atlas nav a,#atlas button {display:inline-flex;align-items:center;justify-content:center;min-height:44px;font:20px/1 Jersey,monospace;text-decoration:none;background:#392748;color:#ffedc7;border:2px solid #725272;padding:6px}
+#atlas nav a:hover,#atlas button:hover {background:#62436b}
+#atlas form button {font-size:32px;width:44px}
+#atlas #thread-progress {color:#80e3cc;font:20px Jersey,monospace;margin:10px 0}
+#quest button,#finale button {min-width:54px;background:#ffc26a;color:#24132c;border:0;margin:9px 8px 0 0}
+#atlas .making {display:inline-block;color:#ffdd99;font:20px Jersey,monospace;padding:10px 0 0;text-decoration:underline}
+#atlas #quest-result:not(:empty) {border-left:3px solid #ffb668;padding-left:12px;margin-top:16px;color:#ffe5a7}
+.thread {position:relative;flex:none;background:#302047;border:3px solid #221532;box-shadow:inset 0 0 0 2px #e49853,2px 3px #8f4555;width:43px;height:43px;font:24px/1 Georgia,serif;color:#ffdd75;transform:rotate(5deg)}
+.thread:hover {transform:rotate(-6deg)}
+.thread.found {color:#93ffe1;box-shadow:inset 0 0 0 2px #50b6a3,2px 3px #2e6a68}
+.about>div:first-child {position:relative}
+.about .thread {position:absolute;top:0;right:0}
+.about .eyebrow {padding-right:50px}
+.study {margin-top:20px;border-top:1px solid #d7bb96;padding:12px 0 3px}
+.study summary {cursor:pointer;font:22px/1.15 Jersey,monospace;color:#69304c}
+.study[open] p {font:15px/1.55 Arial,sans-serif;margin:12px 0}
+.repo-row.pip-discovered .repo-info a::after {content:" ✦";color:#af4b27}
+#player.casting #hint {bottom:calc(100% + 22px)}
+#player.casting #hint.below {bottom:auto}
+@media(max-width:630px) {
+  #map-open {font-size:12px;gap:4px}
+  .header nav {justify-content:space-between}
+  .header nav a {padding:10px 0}
+  .header {row-gap:4px}
+  #atlas {padding:16px}
+  #atlas nav {grid-template-columns:1fr 1fr}
+  #atlas form {top:12px;right:12px}
+  .section-top {gap:14px}
+  .skyline {height:83px}
+  .hero[data-light=night]::after {background:linear-gradient(#181534,#252044 38%,transparent 65%)}
+  footer {flex-wrap:wrap;font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){.hero::before,#wildlife {transform:none}}
+
+/* Only visible on a slow initial load. The fallback always opens, including
+   when an extension prevents the character script from starting. */
+#curtain {position:fixed;inset:0;display:grid;place-items:center;z-index:18;pointer-events:none;background:#201730;color:#ffe69d;font:28px Jersey,monospace;visibility:hidden;animation:waiting 3s .95s linear}
+#curtain::before,#curtain::after {position:absolute;content:"";width:49%;height:100%;top:0;background:repeating-linear-gradient(90deg,#45234b 0 10%,#542953 10% 14%,#351f42 14% 18%);border-bottom:8px solid #e69552}
+#curtain::before {left:0;border-right:4px solid #f5c571}
+#curtain::after {right:0;border-left:4px solid #f5c571}
+#curtain span {position:relative;z-index:1;background:#221732;padding:10px 22px;border:3px solid #f5c571}
+@keyframes waiting {0%{visibility:visible;opacity:0}10%,87%{visibility:visible;opacity:1}100%{visibility:hidden;opacity:0}}

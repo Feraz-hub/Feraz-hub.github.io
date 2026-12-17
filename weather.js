@@ -116,6 +116,8 @@ const reactions = {
 function endWeatherShow() {
   clearTimeout(showTimer);
   if (!performanceEffect) return;
+  if (player.querySelector(".umbrella") && !reduced.matches && !document.hidden && Math.random()<.65)
+    mind.queue("rainCrash","I think I dented that button.");
   performanceEffect.cancel();
   performanceEffect = null;
   breeze = 0;
@@ -134,7 +136,7 @@ function queueReaction(reading) {
 function playWeather(arrived=false) {
   const reading = pendingWeather;
   const rect = conditions.getBoundingClientRect();
-  if (reduced.matches || !reading || rect.top < 0 || rect.bottom > innerHeight || document.hidden || gallery.open) return;
+  if (document.querySelector("#atlas[open]") || reduced.matches || !reading || rect.top < 0 || rect.bottom > innerHeight || document.hidden || gallery.open) return;
   if (touring || pose === "hang" || eclipseController || performing() || fallen) {
     weatherDelay = setTimeout(playWeather,500);
     return;

@@ -38,7 +38,7 @@ function renderRepos() {
   if (!filtered.length) { const p = document.createElement('p'); p.className = 'repo-empty'; p.textContent = 'No matches. Try another search or filter.'; root.append(p); }
   filtered.forEach((r,i) => {
     const isEmpty = !r.size && r.name !== 'Feraz-hub.github.io';
-    const item = document.createElement('article'); item.className = 'repo-row';
+    const item = document.createElement('article'); item.className = 'repo-row'; item.dataset.repo = r.name;
     const index = document.createElement('span'); index.className = 'repo-index'; index.textContent = String(i+1).padStart(2,'0');
     const info = document.createElement('div'); info.className = 'repo-info';
     const link = document.createElement('a'); link.href = r.html_url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = repoCopy[r.name]?.[0] || r.name;
