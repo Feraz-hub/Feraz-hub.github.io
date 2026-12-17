@@ -116,7 +116,7 @@
   z-index:12;
   touch-action:none;
   cursor:grab;
-  transition:transform .36s ease-out;
+  transition:none;
   user-select:none;
 }
 #player:active {cursor:grabbing}
@@ -124,8 +124,8 @@
 #hint {pointer-events:none;max-width:min(220px,85vw);white-space:normal;width:max-content;line-height:1.05}
 #hint.below {top:calc(100% + 8px);bottom:auto}
 #hint.below:after {display:none}
-#roam {background:transparent;color:#ffce82;border:0;font:22px Jersey,monospace;padding:6px}
-#roam:active {transform:translateY(3px)}
+
+
 .header {gap:12px}
 .hero-copy {pointer-events:auto}
 @media(max-width:800px){
@@ -136,7 +136,7 @@
   .hero-description br {display:none}
   .hero-description {max-width:370px}
   .hero-copy {max-width:100%}
-  #roam {font-size:19px}
+
 }
 @media(max-height:620px){
   .hero h1 {font-size:clamp(60px,10vw,86px)}
@@ -144,3 +144,38 @@
 @media(prefers-reduced-motion:reduce){
   #player {transition:none}
 }
+
+.repositories {gap:22px;align-items:start}
+.repo-row:has(.demo-preview) {display:grid;gap:12px;background:#fff9eb;padding:12px;border:3px solid var(--ink);box-shadow:4px 4px var(--ink)}
+.demo-preview {border:0;padding:0;position:relative;overflow:hidden;background:#201735}
+.demo-preview img {aspect-ratio:100/68;object-fit:cover;transition:transform .3s}
+.demo-preview:hover img {transform:scale(1.045)}
+.demo-preview span,.weather button {background:#ffd16a;color:#211735;font:22px Jersey,monospace;border:2px solid #221331;padding:6px 12px}
+.demo-preview span {position:absolute;right:8px;bottom:8px}
+#gallery-content iframe {display:block;width:100%;height:67dvh;border:0;background:white;margin-top:12px}
+.weather {position:relative;isolation:isolate;overflow:hidden;color:white;margin:32px 0;border:3px solid #17102c;box-shadow:6px 6px #231631;background:#493473}
+.sky,.rain {position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.sky {z-index:-1;background:linear-gradient(90deg,#1a1744eb,transparent 90%),url(assets/dusk.png) center/cover;image-rendering:pixelated}
+.night .sky {filter:hue-rotate(30deg) brightness(.58)}
+.orb,.cloud {position:absolute;right:14%;top:12%;width:78px;height:78px;background:#ffdf86;box-shadow:0 0 40px #ffca7c;clip-path:polygon(25% 0,75% 0,75% 10%,90% 10%,90% 25%,100% 25%,100% 75%,90% 75%,90% 90%,75% 90%,75% 100%,25% 100%,25% 90%,10% 90%,10% 75%,0 75%,0 25%,10% 25%,10% 10%,25% 10%);animation:float 5s ease-in-out infinite alternate}
+.night .orb {background:#eaeaff}
+.cloud {right:8%;top:24%;width:170px;height:52px;background:#ffe7dc;clip-path:polygon(0 65%,12% 65%,12% 36%,27% 36%,27% 0,62% 0,62% 30%,79% 30%,79% 58%,100% 58%,100% 100%,0 100%);animation:drift 8s ease-in-out infinite alternate}
+.cloud.far {scale:.55;right:26%;top:10%;opacity:.65;animation-delay:-4s}
+[data-sky="Clear"] .cloud {display:none}
+:is([data-sky="Rain"],[data-sky="Thunderstorms"],[data-sky="Drizzle"],[data-sky="Snow"]) .rain {background:radial-gradient(ellipse 1px 6px at 8px 8px,#fff9 80%,transparent 100%) 0 0/28px 39px;animation:rain .55s linear infinite}
+[data-sky="Snow"] .rain {background:radial-gradient(circle at 8px 8px,white 2px,transparent 3px) 0 0/28px 39px;animation-duration:3s}
+@keyframes rain {to{background-position:-28px 78px}}
+@keyframes drift {to{transform:translateX(-70px)}}
+@keyframes float {to{transform:translateY(14px)}}
+.weather-content {padding:clamp(14px,4vw,44px);text-shadow:1px 2px #190f30}
+.weather .weather-content h3 {font-size:clamp(36px,5vw,64px);color:white}
+.weather-search,#locations,#forecast {display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+.weather-search input {padding:8px;max-width:100%;min-width:0;width:210px}
+.weather p {color:#fff}
+#conditions strong {display:block;font:76px/1 Jersey,monospace}
+#forecast button {flex:1;min-width:85px;white-space:pre;background:#211735e8;border-color:#ffc778;color:#fff4d8}
+#forecast button:hover {background:#51346f}
+.weather a {text-decoration:underline}
+@media(max-width:680px){.sky:after{content:"";position:absolute;inset:0;background:#180d354a}.cloud,.orb{scale:.6;right:1%}.weather-search input{flex:1;width:120px}.weather button{font-size:19px}}
+.pip-step {position:fixed;pointer-events:none;z-index:10;width:46px;height:10px;background:#ffca65;border:2px solid #30194c;box-shadow:0 3px #c14964,0 0 14px #ffe694}
+@media(prefers-reduced-motion:reduce){.sky * {animation:none!important}.demo-preview img {transition:none}}

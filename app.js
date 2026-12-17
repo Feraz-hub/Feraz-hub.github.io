@@ -1,23 +1,25 @@
 'use strict';
 const repoCopy = {
+  'ipod-player':['iPod player','Spin the click wheel to explore the music library.','play'],
+  'laptop-fund':['Laptop fund','A fundraising page for Samuel’s Blender workstation.','web'],
   'Feraz-hub.github.io':['This portfolio','Web projects, creative studies and interactive tools in one place.','web'],
   'Country-API':['Country explorer','Country data interface with list and detail pages.','web'],
   'multi-step-form-main':['Multi-step form','A staged form interface with plan selection and summary.','web'],
   'bean_scene':['Bean Scene','Coffee-themed landing page and responsive styling.','web'],
   'e-commerce':['E-commerce product page','Product interface with browser-side interaction.','web'],
-  'Sigma2':['Sigma2','Landing page layout and CSS practice.','web'],
-  'resduty':['Resduty','Frontend layout study built with HTML and CSS.','web'],
+  'Sigma2':['Sigma2','A VPN landing page with pricing and customer stories.','web'],
+  'resduty':['Resduty','Explore a real estate landing page and its listings.','web'],
   'bussiness':['Business landing page','Business website layout and visual styling.','web'],
-  'advice-generator':['Advice generator','A small frontend interface experiment.','web'],
+  'advice-generator':['Advice generator','Roll the dice for a line of advice.','web'],
   'Real-feedback-rep':['Feedback component','Interactive feedback interface exercise.','web'],
-  'hangman':['Hangman','Browser game experiment.','play'],
-  'tic-tac-toe':['Tic-tac-toe','A browser-based game exercise.','play'],
-  'flip-cards':['Flip cards','An interactive card experiment.','play'],
-  'fun':['Fun','Creative JavaScript experiments.','play'],
-  'timeee':['Timeee','A small visual web experiment.','play'],
-  'month':['Month','A personal HTML experiment.','play'],
-  'enough':['Enough','An early HTML experiment.','play'],
-  'surprise-site':['Surprise site','A personal interactive web project.','play'],
+  'hangman':['Hangman','Guess the word before your ten attempts run out.','play'],
+  'tic-tac-toe':['Tic-tac-toe','Play a friend or the computer. I call the middle square!','play'],
+  'flip-cards':['Flip cards','Match pairs in normal or fast-paced mode.','play'],
+  'fun':['Fun','Pick a storyline and steer the adventure.','play'],
+  'timeee':['Timeee','Switch between clock, stopwatch and countdown.','play'],
+  'month':['Month','Swipe up on a simulated phone lock screen.','play'],
+  'enough':['Enough','A first-year class schedule laid out by time slot.','play'],
+  'surprise-site':['Surprise site','A personalized surprise page with a starry backdrop.','play'],
   'timetable':['Timetable','A simple HTML timetable exercise.','web'],
   'timetable2':['Timetable 2','Another timetable layout exercise.','web'],
   'KHAN-XD':['KHAN-XD','JavaScript repository; explore the source on GitHub.','play']
@@ -29,10 +31,10 @@ function renderRepos() {
   const filtered = repos.filter(r => {
     const copy = repoCopy[r.name];
     const category = r.fork ? 'fork' : (copy?.[2] || 'play');
-    return (activeFilter === 'all' || activeFilter === category) && `${r.name} ${copy?.[0] || ''} ${r.language || ''}`.toLowerCase().includes(term);
+    return (activeFilter === 'all' || activeFilter === category || (activeFilter === 'demo' && r.demo)) && `${r.name} ${copy?.[0] || ''} ${r.language || ''}`.toLowerCase().includes(term);
   });
   const root = document.querySelector('#repositories'); root.replaceChildren();
-  document.querySelector('#repo-status').textContent = `${filtered.length} of ${repos.length} public repositories · snapshot October 2026`;
+  document.querySelector('#repo-status').textContent = `${filtered.length} of ${repos.length} public repositories`;
   if (!filtered.length) { const p = document.createElement('p'); p.className = 'repo-empty'; p.textContent = 'No matches. Try another search or filter.'; root.append(p); }
   filtered.forEach((r,i) => {
     const isEmpty = !r.size && r.name !== 'Feraz-hub.github.io';
@@ -43,11 +45,27 @@ function renderRepos() {
     const text = document.createElement('p'); text.textContent = r.fork ? 'Fork of a community project · not original authorship' : isEmpty ? 'Empty repository · placeholder' : repoCopy[r.name]?.[1] || 'Learning repository · browse the source on GitHub.';
     const badge = document.createElement('span'); badge.className = 'repo-badge'; badge.textContent = r.fork ? 'FORK' : isEmpty ? 'EMPTY' : r.language || 'SOURCE';
     const arrow = document.createElement('span'); arrow.className = 'repo-arrow'; arrow.textContent = '↗'; arrow.setAttribute('aria-hidden','true');
-    info.append(link,badge,text); item.append(index,info,arrow); root.append(item);
+    info.append(link,badge,text);
+    item.dataset.pip = r.fork ? 'A community fork. Check the upstream credits!' : text.textContent;
+    if (r.demo || ['Country-API','Sigma2','resduty','multi-step-form-main'].includes(r.name)) {
+      const preview = document.createElement('button');
+      preview.className = 'demo-preview';
+      const image = new Image();
+      image.src = 'assets/previews/' + r.name + '.jpg';
+      image.alt = '';
+      image.loading = 'lazy';
+      const label = document.createElement('span');
+      label.textContent = r.demo ? 'Launch demo' : 'View screenshot';
+      preview.setAttribute('aria-label',label.textContent + ' ' + link.textContent);
+      preview.append(image,label);
+      preview.onclick = () => openProject(r,link.textContent,image.src,preview);
+      item.append(preview,info);
+    } else item.append(index,info,arrow);
+    root.append(item);
   });
 }
 async function loadRepos(){
-  try { const response = await fetch('repos.json'); if(!response.ok) throw new Error('Repository snapshot unavailable'); repos = await response.json(); repos.sort((a,b) => Number(a.fork)-Number(b.fork) || a.name.localeCompare(b.name)); renderRepos(); }
+  try { const response = await fetch('repos.json?v=3'); if(!response.ok) throw new Error('Repository snapshot unavailable'); repos = await response.json(); repos.sort((a,b) => Number(!!b.demo)-Number(!!a.demo) || Number(a.fork)-Number(b.fork) || a.name.localeCompare(b.name)); renderRepos(); }
   catch { document.querySelector('#repo-status').textContent = 'The repository archive could not load. Visit @Feraz-hub on GitHub to see the full collection.'; }
 }
 search.addEventListener('input', renderRepos);
@@ -83,3 +101,31 @@ document.querySelectorAll('[data-gallery]').forEach(button=>button.addEventListe
 document.querySelector('#gallery-close').addEventListener('click',()=>dialog.close());dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});dialog.addEventListener('close',()=>galleryTrigger?.focus());
 document.querySelector('#copy-discord').addEventListener('click',async()=>{const status=document.querySelector('#copy-status');try{await navigator.clipboard.writeText('dfw.gerald');status.textContent='Discord username copied: dfw.gerald';}catch{status.textContent='Discord username: dfw.gerald — select and copy this text.';}});
 loadRepos();renderAttendance();renderContrast();
+
+function openProject(repo,title,src,trigger) {
+  galleryTrigger = trigger;
+  document.querySelector('#gallery-title').textContent = title;
+  const content = document.querySelector('#gallery-content');
+  const media = document.createElement(repo.demo ? 'iframe' : 'img');
+  media.title = title;
+  if (repo.demo) {
+    media.setAttribute('sandbox','allow-scripts allow-forms allow-popups');
+    media.src = repo.demo;
+    media.addEventListener('load', () => {
+      if (!dialog.open || !media.isConnected) return;
+      speak(trigger.closest('.repo-row').dataset.pip);
+    });
+  } else {
+    media.src = src;
+    media.alt = title + ' screenshot';
+  }
+  const link = document.createElement('a');
+  link.href = repo.demo || repo.html_url;
+  link.textContent = repo.demo ? 'Open in a new tab ↗' : 'View source ↗';
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  content.replaceChildren(link,media);
+  dialog.showModal();
+  dialog.scrollTop = 0;
+}
+dialog.addEventListener('close', () => document.querySelector('#gallery-content').replaceChildren());

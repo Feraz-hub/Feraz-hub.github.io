@@ -7,7 +7,8 @@
     "language": "CSS",
     "fork": false,
     "archived": false,
-    "size": 2
+    "size": 2,
+    "demo": "https://feraz-hub.github.io/advice-generator/"
   },
   {
     "name": "bean_scene",
@@ -17,7 +18,8 @@
     "language": "CSS",
     "fork": false,
     "archived": false,
-    "size": 2080
+    "size": 2081,
+    "demo": "https://feraz-hub.github.io/bean_scene/"
   },
   {
     "name": "bussiness",
@@ -27,7 +29,8 @@
     "language": "HTML",
     "fork": false,
     "archived": false,
-    "size": 3160
+    "size": 3160,
+    "demo": "https://feraz-hub.github.io/bussiness/"
   },
   {
     "name": "Country-API",
@@ -37,7 +40,7 @@
     "language": "JavaScript",
     "fork": false,
     "archived": false,
-    "size": 625
+    "size": 627
   },
   {
     "name": "e-commerce",
@@ -47,7 +50,8 @@
     "language": "JavaScript",
     "fork": false,
     "archived": false,
-    "size": 2122
+    "size": 2123,
+    "demo": "https://feraz-hub.github.io/e-commerce/"
   },
   {
     "name": "enough",
@@ -57,17 +61,18 @@
     "language": "HTML",
     "fork": false,
     "archived": false,
-    "size": 2
+    "size": 2,
+    "demo": "https://feraz-hub.github.io/enough/"
   },
   {
     "name": "Feraz-hub.github.io",
-    "description": "Feranmi Adenaya — web developer, Zentor co-founder and creative builder.",
+    "description": "Feranmi Adenaya \u2014 web developer, Zentor co-founder and creative builder.",
     "html_url": "https://github.com/Feraz-hub/Feraz-hub.github.io",
     "homepage": null,
     "language": "HTML",
     "fork": false,
     "archived": false,
-    "size": 0
+    "size": 3083
   },
   {
     "name": "flip-cards",
@@ -77,7 +82,8 @@
     "language": "JavaScript",
     "fork": false,
     "archived": false,
-    "size": 4
+    "size": 4,
+    "demo": "https://feraz-hub.github.io/flip-cards/"
   },
   {
     "name": "fun",
@@ -87,11 +93,12 @@
     "language": "JavaScript",
     "fork": false,
     "archived": false,
-    "size": 34
+    "size": 34,
+    "demo": "https://feraz-hub.github.io/fun/"
   },
   {
     "name": "GLOBAL-MD",
-    "description": "A marvelous whatsapp bot you was looking for ❤️‍🔥, It offers a wide range of 700+ features like Audio & Video editing, Image & Logo making, Downloading & Searching, Managing Your WhatsApp account with Auto and Manual features. Each and everything is possible with this bot.🎊",
+    "description": "A marvelous whatsapp bot you was looking for \u2764\ufe0f\u200d\ud83d\udd25, It offers a wide range of 700+ features like Audio & Video editing, Image & Logo making, Downloading & Searching, Managing Your WhatsApp account with Auto and Manual features. Each and everything is possible with this bot.\ud83c\udf8a",
     "html_url": "https://github.com/Feraz-hub/GLOBAL-MD",
     "homepage": "",
     "language": null,
@@ -107,7 +114,8 @@
     "language": "JavaScript",
     "fork": false,
     "archived": false,
-    "size": 2
+    "size": 4,
+    "demo": "https://feraz-hub.github.io/hangman/"
   },
   {
     "name": "index",
@@ -118,6 +126,17 @@
     "fork": false,
     "archived": false,
     "size": 0
+  },
+  {
+    "name": "ipod-player",
+    "description": "A cinematic iPod music player with a click wheel, personal music library and iPhone Home Screen support.",
+    "html_url": "https://github.com/Feraz-hub/ipod-player",
+    "homepage": null,
+    "language": "TypeScript",
+    "fork": false,
+    "archived": false,
+    "size": 2504,
+    "demo": "https://feraz-hub.github.io/ipod-player/"
   },
   {
     "name": "KHAN-MD",
@@ -141,13 +160,34 @@
   },
   {
     "name": "KHAN-XMD",
-    "description": "Fast, Smart, and Packed with Features. Meet KHAN-MD – Your New WhatsApp Bot",
+    "description": "Fast, Smart, and Packed with Features. Meet KHAN-MD \u2013 Your New WhatsApp Bot",
     "html_url": "https://github.com/Feraz-hub/KHAN-XMD",
     "homepage": "https://khanmd-pair.onrender.com",
     "language": null,
     "fork": true,
     "archived": false,
     "size": 33
+  },
+  {
+    "name": "laptop-fund",
+    "description": "Samuel\u2019s HP OMEN 16 laptop fundraiser",
+    "html_url": "https://github.com/Feraz-hub/laptop-fund",
+    "homepage": null,
+    "language": "HTML",
+    "fork": false,
+    "archived": false,
+    "size": 576,
+    "demo": "https://feraz-hub.github.io/laptop-fund/"
+  },
+  {
+    "name": "laptop-price-estimator",
+    "description": "Used laptop price estimator built with Python, scikit-learn and Streamlit",
+    "html_url": "https://github.com/Feraz-hub/laptop-price-estimator",
+    "homepage": null,
+    "language": null,
+    "fork": true,
+    "archived": false,
+    "size": 5152
   },
   {
     "name": "month",
@@ -157,7 +197,8 @@
     "language": "HTML",
     "fork": false,
     "archived": false,
-    "size": 8
+    "size": 8,
+    "demo": "https://feraz-hub.github.io/month/"
   },
   {
     "name": "multi-step-form-main",
@@ -167,7 +208,7 @@
     "language": "JavaScript",
     "fork": false,
     "archived": false,
-    "size": 1178
+    "size": 1179
   },
   {
     "name": "Real-feedback-rep",
@@ -177,7 +218,8 @@
     "language": "HTML",
     "fork": false,
     "archived": false,
-    "size": 6
+    "size": 6,
+    "demo": "https://feraz-hub.github.io/Real-feedback-rep/"
   },
   {
     "name": "resduty",
@@ -200,8 +242,18 @@
     "size": 353
   },
   {
+    "name": "spoti.pw",
+    "description": "Liquid Glass UI for the Spotify iOS app, no jailbreak",
+    "html_url": "https://github.com/Feraz-hub/spoti.pw",
+    "homepage": "https://spoti.pw",
+    "language": null,
+    "fork": true,
+    "archived": false,
+    "size": 19639
+  },
+  {
     "name": "Suhail-Md",
-    "description": "meet Suhail-Md, Your All-in-One WhatsApp Excitement Buddy! Enjoy a thrilling messaging experience like never before. Suhail-Md brings a world of excitement and joy to your chats ✨🤖",
+    "description": "meet Suhail-Md, Your All-in-One WhatsApp Excitement Buddy! Enjoy a thrilling messaging experience like never before. Suhail-Md brings a world of excitement and joy to your chats \u2728\ud83e\udd16",
     "html_url": "https://github.com/Feraz-hub/Suhail-Md",
     "homepage": "https://youtube.com/SuhailTechInfo",
     "language": "JavaScript",
@@ -211,7 +263,7 @@
   },
   {
     "name": "SUHAIL-XMD",
-    "description": "Meet Suhail-X, Your All-in-One WhatsApp Excitement Buddy! Enjoy a thrilling messaging experience like never before. Suhail_x whatsapp bot brings a world of excitement and joy to your chats. Express yourself with unique flair and add a touch of excitement to every conversation. ✨🤖",
+    "description": "Meet Suhail-X, Your All-in-One WhatsApp Excitement Buddy! Enjoy a thrilling messaging experience like never before. Suhail_x whatsapp bot brings a world of excitement and joy to your chats. Express yourself with unique flair and add a touch of excitement to every conversation. \u2728\ud83e\udd16",
     "html_url": "https://github.com/Feraz-hub/SUHAIL-XMD",
     "homepage": "",
     "language": "JavaScript",
@@ -237,7 +289,8 @@
     "language": "HTML",
     "fork": false,
     "archived": false,
-    "size": 17
+    "size": 17,
+    "demo": "https://feraz-hub.github.io/surprise-site/"
   },
   {
     "name": "tic-tac-toe",
@@ -247,7 +300,8 @@
     "language": "CSS",
     "fork": false,
     "archived": false,
-    "size": 3
+    "size": 4,
+    "demo": "https://feraz-hub.github.io/tic-tac-toe/"
   },
   {
     "name": "timeee",
@@ -257,7 +311,8 @@
     "language": "CSS",
     "fork": false,
     "archived": false,
-    "size": 3
+    "size": 3,
+    "demo": "https://feraz-hub.github.io/timeee/"
   },
   {
     "name": "timetable",
@@ -267,7 +322,8 @@
     "language": "HTML",
     "fork": false,
     "archived": false,
-    "size": 2
+    "size": 2,
+    "demo": "https://feraz-hub.github.io/timetable/INDEX.html"
   },
   {
     "name": "timetable2",
@@ -277,7 +333,7 @@
     "language": "HTML",
     "fork": false,
     "archived": false,
-    "size": 2
+    "size": 2,
+    "demo": "https://feraz-hub.github.io/timetable2/INDEX.html"
   }
 ]
-
