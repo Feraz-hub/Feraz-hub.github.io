@@ -248,55 +248,149 @@ function gust() {
     },Math.max(duration,1300));
   },800);
 }
-const scrollLines = [
-  "Wait for me!", "My boots have a speed limit!", "Who greased the scrollbar?",
-  "I’m hanging by a pixel!", "Fast travel unlocked!", "Hold my scarf!",
-  "That was three floors!", "Did we miss my stop?", "Brake check!", "Is this the express lift?"
-];
-let scrollCount = 0;
-let previousY = scrollY;
-let previousTime = performance.now();
-let cooldown = 0;
-let swing;
+// Only user scrolling starts a ride. Anchor navigation and focus changes must finish normally.
+const stopLines = ["Wait! I’m watching this.", "Hang on, I like this bit!", "One second. Nearly got it!"];
+const slideLines = ["Express lane!", "Wheee! No stairs!", "Next stop, the bottom!"];
+const rail = document.createElement("div");
+rail.className = "pip-rail";
+rail.setAttribute("aria-hidden","true");
+const slider = document.createElement("span");
+rail.append(slider);
+let ride = null;
+let rideCount = 0;
 let rescue;
+let cooldown = 0;
+let previousY = scrollY;
+let lastInput = -Infinity;
+let lastWheel = -Infinity;
+let distanceScrolled = 0;
+let direction = 0;
+let crossing = 0;
+
 function releaseGrip() {
+  if (!ride) return;
   clearTimeout(rescue);
-  swing?.cancel();
-  if (pose !== "hang") return;
-  pose = "idle";
+  document.documentElement.classList.remove("pip-braking");
+  window.removeEventListener("wheel",brakeWheel,true);
+  rail.remove();
+  player.classList.remove("on-rail");
   hint.hidden = true;
-  dock();
+  ride = null;
+  pose = "idle";
+  grip = 0;
+  vx = vy = 0;
+  distanceScrolled = 0;
+  previousY = scrollY;
+  cooldown = performance.now()+3400;
+  place(x-Math.min(innerWidth*.33,195),innerHeight-58,false,"idle",true);
   schedule();
 }
 
-window.addEventListener("scroll", () => {
-  const now = performance.now();
-  const delta = Math.abs(scrollY-previousY);
-  const speed = delta/Math.max(8,now-previousTime);
-  previousTime = now;
-  previousY = scrollY;
-  if (reduced.matches || gallery.open || now<cooldown || delta<35 || speed<2.6) return;
-  if (document.activeElement.matches("input,textarea,select")) return;
-  cooldown = now+4300;
+function rideRail(now) {
+  const {start,fromX,fromY,top,bottom,right,brake} = ride;
+  const elapsed = Math.max(0,now-start);
+  const leap = Math.min(1,elapsed/310);
+  const reach = 1-(1-leap)**3;
+  const descent = clamp((elapsed-410)/1120,0,1);
+  const slide = brake ? 0 : descent*descent*(2-descent);
+  x = fromX + (right-fromX)*reach;
+  y = fromY + (top-fromY)*reach - Math.min(60,fromY,top)*4*leap*(1-leap) + (bottom-top)*slide;
+  vy = brake || descent===1 ? 0 : (bottom-top)*(4*descent-3*descent*descent)*.42;
+  grip = leap===1 ? (brake ? 1 : 2) : 0;
+  slider.style.transform = "translateY("+Math.round(top+slide*(bottom-top)-2)+"px)";
+  locate();
+}
+function startRide(now) {
+  const brake = rideCount%2===0;
+  const lines = brake ? stopLines : slideLines;
+  const message = lines[Math.floor(rideCount/2)%lines.length];
+  rideCount++;
+  resetStage();
+  clearTimeout(timer);
   clearTimeout(arrival);
   clearTimeout(scrollTimer);
-  clearTimeout(timer);
   home = false;
   setSmall(true);
-  grip = scrollCount%3;
-  place(innerWidth*(grip === 1 ? .23 : .72),0,true);
+  route = null;
+  vx = vy = 0;
   pose = "hang";
-
-  draw();
-  speak(scrollLines[scrollCount++%scrollLines.length]);
-  const pivot = ["50% 17%","34% 17%","68% 17%"][grip];
-  const angles = [[0,12,-9,6,0],[0,40,-15,12,0],[0,-38,22,-8,0]][grip];
-  swing = sprite.canvas.animate(angles.map(angle => ({
-    transformOrigin:pivot,transform:"rotate("+angle+"deg)"
-  })),{duration:1440,easing:"ease-out"});
-  rescue = setTimeout(releaseGrip,1850);
+  grip = 0;
+  sprite.canvas.style.scale = "1";
+  const root = document.documentElement;
+  const bottom = Math.max(12,innerHeight-player.offsetHeight-18);
+  const progress = scrollY/Math.max(1,root.scrollHeight-innerHeight);
+  const top = brake ? clamp(progress*bottom,58,bottom) : Math.min(70,bottom*.14);
+  rail.classList.toggle("brake",brake);
+  document.body.append(rail);
+  player.classList.add("on-rail");
+  if (brake) {
+    root.classList.add("pip-braking");
+    window.addEventListener("wheel",brakeWheel,{passive:false,capture:true});
+  }
+  const right = rail.getBoundingClientRect().left + rail.offsetWidth/2 - player.offsetWidth;
+  ride = {start:now,fromX:x,fromY:y,top,bottom,right,brake};
+  rescue = setTimeout(releaseGrip,brake ? 1550 : 1710);
+  speak(message);
+}
+function noteScrollInput() {
+  lastInput = performance.now();
+}
+function brakeWheel(event) {
+  if (event.ctrlKey || !event.deltaY) return;
+  const now = performance.now();
+  const newGesture = now-lastWheel>135 || Math.sign(event.deltaY)!==direction;
+  lastWheel = now;
+  if (!newGesture) return;
+  // The browser had already selected a locked scroller when this gesture began.
+  if (event.cancelable) event.preventDefault();
+  releaseGrip();
+  const unit = event.deltaMode===1 ? 16 : event.deltaMode===2 ? innerHeight : 1;
+  window.scrollBy({top:event.deltaY*unit,behavior:"instant"});
+}
+window.addEventListener("wheel", event => {
+  if (event.ctrlKey || !event.deltaY) return;
+  noteScrollInput();
+  if (!ride) lastWheel = lastInput;
+},{passive:true,capture:true});
+window.addEventListener("touchmove", noteScrollInput,{passive:true});
+window.addEventListener("pointerdown", event => {
+  releaseGrip();
+  if (event.clientX>=document.documentElement.clientWidth) noteScrollInput();
+},{capture:true,passive:true});
+window.addEventListener("keydown", event => {
+  releaseGrip();
+  if (["PageDown","PageUp","ArrowDown","ArrowUp"," "].includes(event.key)) noteScrollInput();
+  else lastInput = -Infinity;
+},true);
+for (const type of ["resize","blur","pagehide","visibilitychange"]) {
+  window.addEventListener(type,releaseGrip,true);
+}
+reduced.addEventListener("change",releaseGrip);
+document.addEventListener("click", event => {
+  if (event.target.closest("a,button,input,select,textarea")) {
+    lastInput = -Infinity;
+    distanceScrolled = 0;
+  }
+},true);
+window.addEventListener("scroll", () => {
+  const now = performance.now();
+  const delta = scrollY-previousY;
+  previousY = scrollY;
+  if (!delta || ride) return;
+  if (now-lastInput>950 || now<cooldown || reduced.matches || gallery.open ||
+      eclipseController || document.hidden || document.activeElement.matches("input,textarea,select,iframe")) {
+    distanceScrolled = 0;
+    return;
+  }
+  if (!distanceScrolled || direction!==Math.sign(delta)) {
+    direction = Math.sign(delta);
+    distanceScrolled = 0;
+    const feet = y+player.offsetHeight;
+    crossing = clamp(direction>0 ? feet : innerHeight-y,110,innerHeight*.43);
+  }
+  distanceScrolled += Math.abs(delta);
+  if (distanceScrolled>=crossing) startRide(now);
 },{passive:true});
-
 const sun = document.querySelector(".orb");
 let eclipseReady = 0;
 let eclipseController;

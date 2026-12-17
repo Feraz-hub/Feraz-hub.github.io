@@ -239,3 +239,43 @@
 @keyframes unfurl {from{transform:scale(.08) rotate(50deg)}75%{transform:scale(1.12) rotate(-7deg)}}
 @keyframes drop-shades {from{transform:translateY(-30px) rotate(-20deg)}}
 @media(prefers-reduced-motion:reduce){#player .gear {animation:none}}
+
+/* Keep the page width stable while Pip holds the scroll position. */
+html.pip-braking {overflow-y:hidden;scrollbar-gutter:stable;overscroll-behavior-y:none}
+.pip-rail {
+  position:fixed;
+  inset:0 2px 0 auto;
+  z-index:11;
+  width:9px;
+  background:#211733;
+  border-inline:2px solid #110c21;
+  pointer-events:none;
+}
+.pip-rail span {
+  position:absolute;
+  left:-4px;
+  width:13px;
+  height:46px;
+  background:linear-gradient(90deg,#9df8d6 25%,#32beac 25% 74%,#147973 74%);
+  border:2px solid #181331;
+  box-shadow:0 3px #181331;
+}
+.pip-rail.brake span {
+  background:linear-gradient(90deg,#ffec91 25%,#ffae40 25% 74%,#dc5635 74%);
+}
+#player.on-rail #hint {
+  left:auto!important;
+  right:calc(100% + 10px);
+  top:2px;
+  bottom:auto;
+  transform:none;
+  max-width:min(220px,calc(100vw - 86px));
+}
+#player.on-rail #hint:after {
+  display:block;
+  left:100%;
+  top:9px;
+  bottom:auto;
+  border:6px solid transparent;
+  border-left-color:#fff3d6;
+}

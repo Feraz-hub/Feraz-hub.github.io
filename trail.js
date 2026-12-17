@@ -96,13 +96,13 @@ function place(left, top, instant=false, finish="idle", leap=false) {
   }
   const run = Math.abs(dx)>160;
   const airborne = leap || Math.abs(dy)>5;
-  const speed = (run ? 335 : 133)*clamp(width/60,.9,1.5);
+  const speed = (run ? 248 : 133)*clamp(width/60,.9,1.5);
   const gravity = 1790;
   const rise = Math.min(Math.max(0,Math.min(y,endY)-4),clamp(width*.85,26,95));
   const up = Math.sqrt(2*(rise+Math.max(0,-dy))/gravity);
   const down = Math.sqrt(2*(rise+Math.max(0,dy))/gravity);
   const flight = airborne ? up+down : 0;
-  const duration = Math.max(flight,clamp(Math.abs(dx)/speed,.32,2.6));
+  const duration = Math.max(flight,clamp(Math.abs(dx)/speed,.32,3.5));
   // Take off immediately when leaving a high perch instead of running across open air.
   const airTime = dy>10 ? duration : flight;
   const gravityScale = airTime ? flight/airTime : 1;
@@ -145,7 +145,8 @@ function tick(now) {
   const delta = now-lastTick;
   if (delta < 1000/45) return;
   lastTick = now;
-  advance(now);
+  if (pose==="hang") rideRail(now);
+  else advance(now);
   const dt = Math.min(.067,delta/1000);
   const steps = Math.ceil(dt*60);
   const current = state();

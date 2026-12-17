@@ -33,7 +33,7 @@ function createPipBody(ctx) {
     const speed = Math.abs(vx);
     clock += dt;
     if (clock > blinkAt + .13) blinkAt = clock + 2 + Math.random()*3;
-    if (pose === "walk" || pose === "run") phase += dt*Math.min(20,speed*.21);
+    if (pose === "walk" || pose === "run") phase += dt*Math.min(pose === "run" ? 15 : 17,speed*.21);
     const accel = limit((speed-previousSpeed)/dt,1200);
     previousSpeed = speed;
     const targetLean = limit(speed*.009 + accel*.001,2.2);
@@ -104,7 +104,10 @@ function createPipBody(ctx) {
     const sitting = pose === "sit";
     const air = pose === "jump";
     const stride = run || pose === "walk" ? Math.sin(phase) : 0;
-    const sx = shoulderX, sy = shoulderY;
+    const onRail = pose==="hang" && grip!==0;
+    const sliding = onRail && grip===2;
+    const sway = onRail ? Math.sin(clock*(sliding ? 12 : 6)) : 0;
+    const sx = shoulderX + sway*.65, sy = shoulderY;
     const hip = sy + 4;
     ctx.setTransform(2,0,0,2,22,12);
     ctx.clearRect(-11,-6,44,35);
@@ -118,7 +121,7 @@ function createPipBody(ctx) {
     }
     function arm(side) {
       const swing = -stride*side*(run ? 4 : 3);
-      const handUp = pose === "hang" && (grip===0 || grip===(side<0 ? 1 : 2));
+      const handUp = pose === "hang" && !onRail;
       const origin = sx+side*3;
       let handX = origin+swing+side;
       let handY = sy+4-Math.abs(swing)*.6;
@@ -129,6 +132,10 @@ function createPipBody(ctx) {
       if (sitting) { handX = origin+2; handY = hip; }
       if (pose==="cast" && side===1) { handX = sx+7; handY = sy-3; }
       if (handUp) { handX = sx+side*8; handY = 1; }
+      if (onRail) {
+        handX = 22;
+        handY = side===1 ? 6 : 14;
+      }
       const elbowX = (origin+handX)/2 + (handUp ? side*2 : -1);
       const elbowY = (sy+handY)/2 + (handUp ? 0 : 1.2);
       limb([[origin,sy],[elbowX,elbowY],[handX,handY]],side<0 ? "s" : "t");
@@ -144,6 +151,10 @@ function createPipBody(ctx) {
         const drop = limit(vy*.012,1.6);
         footX += side*(2-drop*.65);
         footY -= (side===1 ? 2 : 4)-drop;
+      }
+      if (onRail) {
+        footX = sliding ? 6+side*3+sway*2 : (side===1 ? 20 : 9+sway);
+        footY = sliding ? 18+side*sway*2 : 20-side;
       }
       if (sitting) {
         footX += 2+Math.sin(clock*5)*side;
